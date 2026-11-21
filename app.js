@@ -2,6 +2,8 @@ const app = document.getElementById("app");
 const breadcrumb = document.getElementById("breadcrumb");
 
 let koclukSinifId = null;
+let yaziliSinifId = null;
+let yaziliOturum = null;
 
 function setBreadcrumb(parts) {
   breadcrumb.innerHTML = parts
@@ -379,6 +381,7 @@ function renderKocluk() {
           </select>
         </label>
         <button type="button" class="btn-mini btn-ekle" id="btnYeniSinav">+ Yeni Sınav</button>
+        <a class="btn-mini" href="#/yazili">📝 Yazılı Çalışma</a>
         <button type="button" class="btn-mini btn-sil" id="btnTumunuSil">🗑 Kayıtları Temizle</button>
       </div>
       <div class="kocluk-ozet" id="koclukOzet"></div>
@@ -414,6 +417,254 @@ function renderKocluk() {
   koclukBagla();
 }
 
+// ---------- Yazılı çalışma ----------
+function yaziliDersBilgisi(sinifId, dersSlug) {
+  const sinif = getSinif(Number(sinifId));
+  if (!sinif) return null;
+  const ders = sinif.dersler.find((d) => d.slug === dersSlug);
+  return ders ? { sinif, ders } : null;
+}
+
+function yaziliOturumYeni(sinifId, dersSlug) {
+  return {
+    sinifId: Number(sinifId),
+    dersSlug: dersSlug,
+    indeks: 0,
+    acik: false,
+    isaretlendi: false,
+    sonIsaret: "",
+    dogru: 0,
+    yanlis: 0,
+    bitti: false,
+    cevap: "",
+  };
+}
+
+function yaziliIlerle() {
+  const o = yaziliOturum;
+  if (!o || typeof Yazili === "undefined") return;
+  const toplam = Yazili.sorulariAl(o.sinifId, o.dersSlug).length;
+  if (o.indeks >= toplam - 1) {
+    o.bitti = true;
+  } else {
+    o.indeks += 1;
+    o.acik = false;
+    o.isaretlendi = false;
+    o.sonIsaret = "";
+    o.cevap = "";
+  }
+  renderYaziliDers(o.sinifId, o.dersSlug);
+}
+
+function yaziliBagla() {
+  const o = yaziliOturum;
+  if (!o) return;
+
+  const cozumBtn = document.getElementById("btnCozumGoster");
+  if (cozumBtn) {
+    cozumBtn.onclick = () => {
+      const cevap = document.getElementById("yaziliCevap");
+      if (cevap) o.cevap = cevap.value;
+      o.acik = true;
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    };
+  }
+
+  const dogruBtn = document.getElementById("btnDogru");
+  if (dogruBtn) {
+    dogruBtn.onclick = () => {
+      o.dogru += 1;
+      o.isaretlendi = true;
+      o.sonIsaret = "dogru";
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    };
+  }
+
+  const yanlisBtn = document.getElementById("btnYanlis");
+  if (yanlisBtn) {
+    yanlisBtn.onclick = () => {
+      o.yanlis += 1;
+      o.isaretlendi = true;
+      o.sonIsaret = "yanlis";
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    };
+  }
+
+  const atlaBtn = document.getElementById("btnYaziliAtla");
+  if (atlaBtn) atlaBtn.onclick = yaziliIlerle;
+
+  const sonrakiBtn = document.getElementById("btnSonraki");
+  if (sonrakiBtn) sonrakiBtn.onclick = yaziliIlerle;
+
+  const tekrarBtn = document.getElementById("btnYaziliTekrar");
+  if (tekrarBtn) {
+    tekrarBtn.onclick = () => {
+      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug);
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    };
+  }
+}
+
+function renderYazili() {
+  if (typeof Yazili === "undefined") return renderAnaSayfa();
+  setBreadcrumb([
+    { ad: "Ana Sayfa", hash: "#/" },
+    { ad: "Yazılı Çalışma" },
+  ]);
+  document.title = "Yazılı Çalışma";
+
+  if (yaziliSinifId === null || !SINIFLAR.some((s) => String(s.id) === String(yaziliSinifId))) {
+    yaziliSinifId = SINIFLAR.length ? SINIFLAR[0].id : 5;
+  }
+
+  const kartlar = Yazili.dersler(yaziliSinifId)
+    .map((slug) => {
+      const bilgi = yaziliDersBilgisi(yaziliSinifId, slug);
+      const ders = bilgi ? bilgi.ders : null;
+      return `
+        <a class="card class-${yaziliSinifId} yazili-ders-kart" href="#/yazili/${yaziliSinifId}/${slug}">
+          <span class="icon">${ders ? ders.ikon : "📘"}</span>
+          <h2>${kacir(ders ? ders.ad : slug)}</h2>
+          <p>Açık uçlu örnek sorular ve açıklamalı çözümlerle yazılıya hazırlan.</p>
+          <span class="badge">${Yazili.soruSayisi(yaziliSinifId, slug)} soru · Çözümlü</span>
+        </a>`;
+    })
+    .join("");
+
+  app.innerHTML = `
+    <a class="back-link" href="#/">← Ana Sayfa</a>
+    <h1 class="page-title">📝 Yazılı Çalışma</h1>
+    <p class="page-sub">Sınıfını ve dersini seç. Soruyu oku, cevabını düşünüp yaz; ardından çözümü gör ve kendini değerlendir.</p>
+    <section class="kocluk-panel yazili-panel">
+      <div class="kocluk-ust">
+        <label class="kocluk-secim">
+          <span>Sınıf</span>
+          <select id="yaziliSinif">
+            ${SINIFLAR.map((s) => `<option value="${s.id}"${String(s.id) === String(yaziliSinifId) ? " selected" : ""}>${s.ikon} ${kacir(s.ad)}</option>`).join("")}
+          </select>
+        </label>
+        <a class="btn-mini" href="#/kocluk">📈 Koçluk Merkezi</a>
+      </div>
+      <p class="yazili-bilgi">Her soru açık uçludur. Cevabını yazman zorunlu değildir; önce düşün, sonra <b>Çözümü Göster</b> ile doğru cevabı ve açıklamasını gör.</p>
+      <div class="grid">${kartlar}</div>
+    </section>`;
+
+  document.getElementById("yaziliSinif").onchange = (e) => {
+    yaziliSinifId = parseInt(e.target.value, 10);
+    renderYazili();
+  };
+}
+
+function renderYaziliDers(sinifId, dersSlug) {
+  if (typeof Yazili === "undefined") return renderAnaSayfa();
+  const bilgi = yaziliDersBilgisi(sinifId, dersSlug);
+  const sorular = Yazili.sorulariAl(sinifId, dersSlug);
+  if (!bilgi || !sorular.length) return renderYazili();
+
+  yaziliSinifId = Number(sinifId);
+  if (
+    !yaziliOturum ||
+    Number(yaziliOturum.sinifId) !== yaziliSinifId ||
+    yaziliOturum.dersSlug !== dersSlug
+  ) {
+    yaziliOturum = yaziliOturumYeni(sinifId, dersSlug);
+  }
+
+  const o = yaziliOturum;
+  const toplam = sorular.length;
+  const soru = sorular[o.indeks];
+
+  setBreadcrumb([
+    { ad: "Ana Sayfa", hash: "#/" },
+    { ad: "Yazılı Çalışma", hash: "#/yazili" },
+    { ad: bilgi.ders.ad },
+  ]);
+  document.title = `${bilgi.ders.ad} — Yazılı Çalışma`;
+
+  let icerik;
+  if (o.bitti) {
+    const degerlendirilen = o.dogru + o.yanlis;
+    const basari = degerlendirilen ? Math.round((o.dogru / degerlendirilen) * 100) : null;
+    const mesaj =
+      basari === null
+        ? "Soruları tamamladın. Kendini değerlendirmek için çözümleri gözden geçirebilirsin."
+        : basari >= 80
+          ? "Harika! Konuya hâkimsin. Az bildiğin soruların çözümlerini tekrar oku."
+          : basari >= 50
+            ? "İyi gidiyorsun. Yanlış bildiğin soruların çözümlerini bir kez daha çalış."
+            : "Bu konuyu tekrar etmelisin. Çözümleri dikkatle oku, sonra yeniden dene.";
+    icerik = `
+      <div class="yazili-sonuc-kart">
+        <div class="yazili-sonuc-ikon">🎉</div>
+        <h2>Çalışma tamamlandı!</h2>
+        <p>${kacir(bilgi.ders.ad)} · ${kacir(bilgi.sinif.ad)} · ${toplam} soru</p>
+        <div class="yazili-sonuc-istatistik">
+          <div class="ozet-kart"><span class="ozet-etiket">Doğru bildin</span><strong class="ozet-deger" style="color:#22c55e">${o.dogru}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">Yanlış bildin</span><strong class="ozet-deger" style="color:#ef4444">${o.yanlis}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">Başarı</span><strong class="ozet-deger">${basari === null ? "—" : basari + "%"}</strong></div>
+        </div>
+        <p class="yazili-sonuc-not">${mesaj}</p>
+        <div class="form-aksiyon">
+          <button type="button" class="btn-kaydet" id="btnYaziliTekrar">↺ Tekrar Çöz</button>
+          <a class="btn-mini" href="#/yazili">Ders Seç</a>
+        </div>
+      </div>`;
+  } else {
+    const yuzde = Math.round((o.indeks / toplam) * 100);
+    icerik = `
+      <div class="yazili-ilerleme" aria-label="İlerleme">
+        <div class="yazili-ilerleme-dolgu" style="width:${yuzde}%"></div>
+      </div>
+      <div class="yazili-soru-kart">
+        <div class="yazili-soru-ust">
+          <span class="yazili-sayac">Soru ${o.indeks + 1} / ${toplam}</span>
+          <span class="yazili-unite">${kacir(soru.unite)}</span>
+        </div>
+        <p class="yazili-soru-metin">${kacir(soru.s)}</p>
+        <label class="yazili-cevap-etiket" for="yaziliCevap">Cevabını yaz (isteğe bağlı)</label>
+        <textarea id="yaziliCevap" class="yazili-cevap" rows="5" placeholder="Önce sen düşün, cevabını buraya yaz...">${kacir(o.cevap)}</textarea>
+        <div class="yazili-aksiyon">
+          <button type="button" class="btn-kaydet" id="btnCozumGoster">👁 Çözümü Göster</button>
+          <button type="button" class="btn-mini" id="btnYaziliAtla">Atla →</button>
+        </div>
+        ${
+          o.acik
+            ? `<div class="yazili-cozum-alani">
+                <div class="yazili-dogru-cevap"><strong>Doğru cevap:</strong> ${kacir(soru.c)}</div>
+                <div class="yazili-cozum"><strong>Çözüm:</strong> ${kacir(soru.cozum)}</div>
+                <div class="yazili-oz-degerlendirme">
+                  <p>Cevabın doğru muydu?</p>
+                  ${
+                    o.isaretlendi
+                      ? `<span class="yazili-isaret ${o.sonIsaret === "dogru" ? "olumlu" : "olumsuz"}">${
+                          o.sonIsaret === "dogru" ? "✅ Doğru bildin" : "❌ Yanlış bildin"
+                        }</span>`
+                      : `<div class="yazili-aksiyon">
+                          <button type="button" class="btn-mini yazili-dogru" id="btnDogru">✅ Doğru bildim</button>
+                          <button type="button" class="btn-mini yazili-yanlis" id="btnYanlis">❌ Yanlış bildim</button>
+                        </div>`
+                  }
+                </div>
+              </div>`
+            : ""
+        }
+      </div>
+      ${
+        o.acik
+          ? `<div class="yazili-alt-aksiyon">
+              <button type="button" class="btn-kaydet" id="btnSonraki">${o.indeks === toplam - 1 ? "✅ Çalışmayı Bitir" : "Sonraki Soru →"}</button>
+            </div>`
+          : ""
+      }`;
+  }
+
+  app.innerHTML = `
+    <a class="back-link" href="#/yazili">← Ders Seç</a>
+    <h1 class="page-title">${bilgi.ders.ikon} ${kacir(bilgi.ders.ad)} — Yazılı Çalışma</h1>
+    <p class="page-sub">${kacir(bilgi.sinif.ad)} · Açık uçlu örnek sorular ve çözümleri</p>
+    ${icerik}`;
+  yaziliBagla();
+}
 
 function renderAnaSayfa() {
   setBreadcrumb([{ ad: "Ana Sayfa" }]);
@@ -438,8 +689,8 @@ function renderAnaSayfa() {
     </section>
     <section class="ana-araclar">
       <div class="bolum-baslik">
-        <h2>📈 Koçluk ve Takip</h2>
-        <p>Sınav sonuçlarını gir, ortalamanı gör ve sana özel çalışma önerileri al.</p>
+        <h2>📈 Koçluk ve Yazılı Çalışma</h2>
+        <p>Sınav sonuçlarını gir, ortalamanı gör; örnek sorular ve çözümlerle yazılıya hazırlan.</p>
       </div>
       <div class="grid">
         <a class="card kocluk-kart" href="#/kocluk">
@@ -448,6 +699,13 @@ function renderAnaSayfa() {
           <h2>Koçluk Merkezi <span class="yeni-etiket">YENİ</span></h2>
           <p>Sınıfını seç, ders bazında 0–100 notlarını gir. Genel ortalama, ders sıralaması ve her derse özel çalışma önerileri anında hesaplansın.</p>
           <span class="badge">Sınıf seç · 0–100 puan · Kalıcı kayıt</span>
+        </a>
+        <a class="card yazili-kart" href="#/yazili">
+          <span class="icon">📝</span>
+          <div class="subject-tag">Çalışma · Örnek sorular</div>
+          <h2>Yazılı Çalışma <span class="yeni-etiket">YENİ</span></h2>
+          <p>Sınıfını ve dersini seç; açık uçlu soruları çöz, cevabını yaz ve çözümünü anında gör. Her sınıfın her dersi için örnek sorular hazır.</p>
+          <span class="badge">4 sınıf · 28 ders · Çözümlü sorular</span>
         </a>
       </div>
     </section>
@@ -659,6 +917,10 @@ function router() {
 
   if (parts.length === 0) return renderAnaSayfa();
   if (parts[0] === "kocluk") return renderKocluk();
+  if (parts[0] === "yazili") {
+    if (parts.length === 3) return renderYaziliDers(parseInt(parts[1], 10), parts[2]);
+    return renderYazili();
+  }
   if (parts[0] !== "sinif") return renderAnaSayfa();
 
   const sinifId = parseInt(parts[1], 10);

@@ -645,3 +645,182 @@ body {
   .form-satir { grid-template-columns: 1fr; }
   .kocluk-ust .btn-mini { flex: 1 1 auto; }
 }
+
+/* ---------- Yazılı Çalışma ---------- */
+.yazili-kart { border-top: 4px solid #f472b6; }
+.yazili-panel .btn-mini { display: inline-block; text-decoration: none; min-height: 44px; }
+
+.yazili-bilgi {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+}
+.yazili-bilgi b { color: var(--text); }
+
+.yazili-ders-kart p { min-height: 66px; }
+
+.yazili-ilerleme {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  height: 10px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.yazili-ilerleme-dolgu {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa);
+  border-radius: 999px;
+  transition: width 0.2s;
+}
+
+.yazili-soru-kart {
+  background: var(--card);
+  border: 1px solid #334155;
+  border-radius: var(--radius);
+  padding: 22px;
+}
+
+.yazili-soru-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.yazili-sayac {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.yazili-unite {
+  background: #334155;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.yazili-soru-metin {
+  font-size: 1.15rem;
+  line-height: 1.65;
+  margin-bottom: 20px;
+}
+.yazili-cevap-etiket {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.yazili-cevap {
+  width: 100%;
+  min-height: 120px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  padding: 12px 14px;
+  resize: vertical;
+}
+.yazili-cevap:focus { outline: none; border-color: var(--accent); }
+.yazili-cevap::placeholder { color: #475569; }
+
+.yazili-aksiyon {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.yazili-cozum-alani {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.yazili-dogru-cevap,
+.yazili-cozum {
+  background: #0f172a;
+  border-left: 4px solid;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.yazili-dogru-cevap { border-left-color: #22c55e; }
+.yazili-cozum { border-left-color: var(--accent); color: var(--muted); }
+.yazili-dogru-cevap strong,
+.yazili-cozum strong { color: var(--text); }
+
+.yazili-oz-degerlendirme {
+  border-top: 1px dashed #334155;
+  margin-top: 4px;
+  padding-top: 14px;
+}
+.yazili-oz-degerlendirme p { color: var(--muted); font-size: 0.85rem; font-weight: 700; }
+.yazili-dogru { color: #4ade80; }
+.yazili-yanlis { color: #f87171; }
+.yazili-isaret {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin-top: 10px;
+}
+.yazili-isaret.olumlu { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+.yazili-isaret.olumsuz { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+
+.yazili-alt-aksiyon {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.yazili-sonuc-kart {
+  background: var(--card);
+  border: 1px solid #334155;
+  border-top: 4px solid #a78bfa;
+  border-radius: var(--radius);
+  padding: 28px 22px;
+  text-align: center;
+}
+.yazili-sonuc-ikon { font-size: 3rem; margin-bottom: 8px; }
+.yazili-sonuc-kart h2 { font-size: 1.4rem; margin-bottom: 6px; }
+.yazili-sonuc-kart > p { color: var(--muted); font-size: 0.9rem; }
+.yazili-sonuc-istatistik {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 22px 0 16px;
+  text-align: left;
+}
+.yazili-sonuc-not {
+  background: #0f172a;
+  border-radius: 10px;
+  padding: 14px;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+.yazili-sonuc-kart .form-aksiyon { justify-content: center; }
+.yazili-sonuc-kart .btn-mini { display: inline-block; text-decoration: none; min-height: 44px; }
+
+@media (max-width: 560px) {
+  .yazili-sonuc-istatistik { grid-template-columns: 1fr; }
+  .yazili-alt-aksiyon { justify-content: stretch; }
+  .yazili-alt-aksiyon .btn-kaydet { width: 100%; }
+  .yazili-aksiyon .btn-kaydet,
+  .yazili-aksiyon .btn-mini { flex: 1 1 auto; }
+}
