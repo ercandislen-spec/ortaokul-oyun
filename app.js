@@ -455,6 +455,10 @@ function yaziliOturumYeni(sinifId, dersSlug, konuId) {
     ikiYanlis: false,
     zamanDoldu: false,
     yeniRekor: false,
+    oyuncu1: "",
+    oyuncu2: "",
+    oyuncuSinif: "",
+    secimHata: "",
   };
 }
 
@@ -479,6 +483,41 @@ function yaziliTurSifirla(o) {
   o.turKazanilan = 0;
   o.ikiYanlis = false;
   o.zamanDoldu = false;
+}
+
+function yaziliOyuncuAdi(o, oyuncu) {
+  if (!o) return `${oyuncu}. Oyuncu`;
+  const ad = oyuncu === 1 ? o.oyuncu1 : o.oyuncu2;
+  return ad || `${oyuncu}. Oyuncu`;
+}
+
+function yaziliRastgeleIkiOgrenci(o) {
+  if (!o) return false;
+  if (typeof SinifDeposu === "undefined" || typeof SinifDeposu.aktif !== "function") {
+    o.secimHata = "Sınıf listesi bulunamadı. Ana Sayfa > Sınıflarım bölümünden sınıf ve öğrenci ekleyin.";
+    return false;
+  }
+  const sinif = SinifDeposu.aktif();
+  const ogrenciler = sinif && Array.isArray(sinif.ogrenciler) ? sinif.ogrenciler : [];
+  if (ogrenciler.length < 2) {
+    o.secimHata = sinif
+      ? `${sinif.ad} sınıfında en az 2 öğrenci olmalı. Ana Sayfa > Sınıflarım bölümünden öğrenci ekleyin.`
+      : "Önce Ana Sayfa > Sınıflarım bölümünden bir sınıf ve en az 2 öğrenci ekleyin.";
+    return false;
+  }
+
+  const karisik = ogrenciler.slice();
+  for (let i = karisik.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const gecici = karisik[i];
+    karisik[i] = karisik[j];
+    karisik[j] = gecici;
+  }
+  o.oyuncu1 = karisik[0];
+  o.oyuncu2 = karisik[1];
+  o.oyuncuSinif = sinif.ad;
+  o.secimHata = "";
+  return true;
 }
 
 function yaziliRekorAnahtari(sinifId, dersSlug, konuId) {
@@ -642,6 +681,14 @@ function yaziliBaglaHizli() {
   const o = yaziliOturum;
   if (!o) return;
 
+  const ogrenciSecBtn = document.getElementById("btnHizliOgrenciSec");
+  if (ogrenciSecBtn) {
+    ogrenciSecBtn.onclick = () => {
+      yaziliRastgeleIkiOgrenci(o);
+      yaziliGoster();
+    };
+  }
+
   const baslaBtn = document.getElementById("btnHizliBasla");
   if (baslaBtn) {
     baslaBtn.onclick = () => {
@@ -657,8 +704,12 @@ function yaziliBaglaHizli() {
   const tekrarBtn = document.getElementById("btnHizliTekrar");
   if (tekrarBtn) {
     tekrarBtn.onclick = () => {
-      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug, o.konuId);
-      yaziliOturum.basladi = true;
+      const yeni = yaziliOturumYeni(o.sinifId, o.dersSlug, o.konuId);
+      yeni.oyuncu1 = o.oyuncu1;
+      yeni.oyuncu2 = o.oyuncu2;
+      yeni.oyuncuSinif = o.oyuncuSinif;
+      yeni.basladi = true;
+      yaziliOturum = yeni;
       yaziliGoster();
     };
   }
@@ -710,7 +761,7 @@ function renderYazili() {
     (slug) => yaziliMod(yaziliSinifId, slug) === "hizli"
   );
   const bilgiMetni = hizliDersVar
-    ? "Bu sınıftaki Türkçe çalışması kitaptan tamamen ayrıldı: Bilinmeyen kelimeler, Atasözleri ve Deyim, Yabancı kelimelerin türkçemize işlemesi. Her soruda 20 saniye; iki oyuncu aynı soruyu görür, doğru cevabı ilk seçen puanı kazanır."
+    ? "Bu sınıftaki Türkçe çalışması kitaptan tamamen ayrıldı: Bilinmeyen kelimeler, Atasözleri ve Deyim, Yabancı kelimelerin türkçemize işlemesi. Her soruda 20 saniye; iki oyuncu aynı soruyu görür, doğru cevabı ilk seçen puanı kazanır. Sınıfından rastgele iki öğrenci seçebilirsin."
     : "Her soru açık uçludur. Cevabını yazman zorunlu değildir; önce düşün, sonra <b>Çözümü Göster</b> ile doğru cevabı ve açıklamasını gör.";
 
   app.innerHTML = `
@@ -754,11 +805,36 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
 
   if (!o.basladi && !o.bitti) {
     const rekor = yaziliRekorOku(o.sinifId, o.dersSlug, o.konuId);
+    const aktifSinif =
+      typeof SinifDeposu !== "undefined" && typeof SinifDeposu.aktif === "function"
+        ? SinifDeposu.aktif()
+        : null;
+    const aktifOgrenciSayisi =
+      aktifSinif && Array.isArray(aktifSinif.ogrenciler) ? aktifSinif.ogrenciler.length : 0;
+    const secimNotu = o.secimHata
+      ? o.secimHata
+      : o.oyuncuSinif
+        ? `${o.oyuncuSinif} sınıfından seçildi.`
+        : aktifSinif && aktifOgrenciSayisi >= 2
+          ? `${aktifSinif.ad} sınıfından rastgele seçilir.`
+          : aktifSinif
+            ? `${aktifSinif.ad} sınıfında en az 2 öğrenci olmalı.`
+            : "Sınıf ve öğrenci eklemek için Ana Sayfa > Sınıflarım bölümünü kullan.";
     icerik = `
       <div class="hizli-giris">
         <div class="hizli-giris-ikon">${konu ? kacir(konu.ikon) : "⚡"}</div>
         <h2>${kacir(konuAdi)} — İki Kişilik Yarış</h2>
         <p>${kacir(konu ? konu.aciklama : "Doğru cevabı ilk seçen puanı alır.")}</p>
+        <div class="hizli-oyuncu-secim">
+          <div class="hizli-secim-baslik">👥 Oyuncular</div>
+          <div class="hizli-secim-isimler">
+            <span class="hizli-secim-isim bir">${kacir(yaziliOyuncuAdi(o, 1))}</span>
+            <span class="hizli-secim-vs">VS</span>
+            <span class="hizli-secim-isim iki">${kacir(yaziliOyuncuAdi(o, 2))}</span>
+          </div>
+          <button type="button" class="hizli-ogrenci-btn" id="btnHizliOgrenciSec">🎲 Rastgele 2 Öğrenci Seç</button>
+          <p class="hizli-secim-not${o.secimHata ? " hata" : ""}">${kacir(secimNotu)}</p>
+        </div>
         <p><b>${toplam}</b> soru var. İki oyuncu aynı soruyu görür; doğru cevabı <b>ilk seçen</b> puanı kazanır.</p>
         <ul>
           <li>Doğru cevap: 100 puan + kalan her saniye için 10 puan.</li>
@@ -771,19 +847,19 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
       </div>`;
   } else if (o.bitti) {
     const rekor = yaziliRekorOku(o.sinifId, o.dersSlug, o.konuId);
-    const enYuksek = Math.max(o.puan1, o.puan2);
     const kazanan = o.puan1 === o.puan2 ? 0 : o.puan1 > o.puan2 ? 1 : 2;
+    const kazananAd = kazanan ? yaziliOyuncuAdi(o, kazanan) : "";
     const mesaj = kazanan
-      ? `${kazanan}. Oyuncu ${Math.abs(o.puan1 - o.puan2)} puan farkla önde bitirdi. Tekrar deneyin!`
+      ? `${kazananAd} ${Math.abs(o.puan1 - o.puan2)} puan farkla önde bitirdi. Tekrar deneyin!`
       : "İki oyuncu da aynı puanda: berabere! Tekrar deneyin.";
     icerik = `
       <div class="yazili-sonuc-kart hizli-sonuc">
         <div class="yazili-sonuc-ikon">🏆</div>
-        <h2>${kazanan ? `${kazanan}. Oyuncu kazandı!` : "Berabere!"}</h2>
+        <h2>${kazanan ? `${kacir(kazananAd)} kazandı!` : "Berabere!"}</h2>
         ${o.yeniRekor ? '<span class="hizli-rekor-yeni">YENİ REKOR</span>' : ""}
         <div class="yazili-sonuc-istatistik hizli-iki-puan">
-          <div class="ozet-kart"><span class="ozet-etiket">1. Oyuncu</span><strong class="ozet-deger" style="color:#38bdf8">${o.puan1}</strong></div>
-          <div class="ozet-kart"><span class="ozet-etiket">2. Oyuncu</span><strong class="ozet-deger" style="color:#f472b6">${o.puan2}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">${kacir(yaziliOyuncuAdi(o, 1))}</span><strong class="ozet-deger" style="color:#38bdf8">${o.puan1}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">${kacir(yaziliOyuncuAdi(o, 2))}</span><strong class="ozet-deger" style="color:#f472b6">${o.puan2}</strong></div>
           <div class="ozet-kart"><span class="ozet-etiket">En iyi puan</span><strong class="ozet-deger">${rekor}</strong></div>
         </div>
         <p class="yazili-sonuc-not">${kacir(mesaj)}</p>
@@ -796,6 +872,10 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
     const soru = sorular[o.indeks];
     const turBitti = Boolean(o.kazanan || o.zamanDoldu || o.ikiYanlis);
     const yuzde = Math.round((o.indeks / toplam) * 100);
+    const oyuncuAdlari = {
+      1: yaziliOyuncuAdi(o, 1),
+      2: yaziliOyuncuAdi(o, 2),
+    };
 
     const oyuncuAlani = [1, 2]
       .map((oyuncu) => {
@@ -825,7 +905,7 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
         return `
           <div class="${sinif}">
             <div class="hizli-oyuncu-ust">
-              <span class="hizli-oyuncu-ad">${oyuncu}. Oyuncu</span>
+              <span class="hizli-oyuncu-ad">${kacir(oyuncuAdlari[oyuncu])}</span>
               <span class="hizli-oyuncu-puan">${o[`puan${oyuncu}`]} puan</span>
             </div>
             <div class="hizli-secenekler">${secenekler}</div>
@@ -836,8 +916,9 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
 
     let geriBildirim = "";
     if (turBitti) {
+      const kazananAdi = o.kazanan ? kacir(oyuncuAdlari[o.kazanan]) : "";
       const baslik = o.kazanan
-        ? `🏆 ${o.kazanan}. Oyuncu kazandı! +${o.turKazanilan} puan`
+        ? `🏆 ${kazananAdi} kazandı! +${o.turKazanilan} puan`
         : o.ikiYanlis
           ? "✋ İki oyuncu da yanlış seçti!"
           : "⏰ Süre doldu!";
@@ -860,7 +941,7 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
       <div class="hizli-oyun">
         <div class="hizli-ust">
           <span class="yazili-sayac">SORU ${o.indeks + 1} / ${toplam}</span>
-          <span class="hizli-puan"><span style="color:#38bdf8">1. Oyuncu <b>${o.puan1}</b></span> · <span style="color:#f472b6">2. Oyuncu <b>${o.puan2}</b></span></span>
+          <span class="hizli-puan"><span style="color:#38bdf8">${kacir(oyuncuAdlari[1])} <b>${o.puan1}</b></span> · <span style="color:#f472b6">${kacir(oyuncuAdlari[2])} <b>${o.puan2}</b></span></span>
         </div>
         <div class="hizli-sure-kabuk">
           <div class="hizli-sure-bilgi"><span>⏱ Kalan süre</span><strong><span id="hizliSure">${o.kalanSure}</span> sn</strong></div>
@@ -919,7 +1000,7 @@ function renderYaziliDers(sinifId, dersSlug, konuId) {
     app.innerHTML = `
       <a class="back-link" href="#/yazili">← Ders Seç</a>
       <h1 class="page-title">📚 ${kacir(bilgi.ders.ad)} — Konular</h1>
-      <p class="page-sub">Devlet kitabından bağımsız üç konu. Biri seç, 20 saniyelik hızlı yarışmaya başla.</p>
+      <p class="page-sub">Devlet kitabından bağımsız üç konu. Biri seç; sınıfından rastgele iki öğrenci seçip 20 saniyelik hızlı yarışmaya başla.</p>
       <section class="kocluk-panel yazili-panel"><div class="grid">${kartlar}</div></section>`;
     return;
   }
