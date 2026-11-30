@@ -444,10 +444,15 @@ function yaziliOturumYeni(sinifId, dersSlug, konuId) {
     cevap: "",
     basladi: false,
     kalanSure: YAZILI_HIZLI_SURE,
-    puan: 0,
-    secim: -1,
-    sonHizliDogru: false,
-    sonKazanilan: 0,
+    puan1: 0,
+    puan2: 0,
+    secim1: -1,
+    secim2: -1,
+    yanlis1: false,
+    yanlis2: false,
+    kazanan: 0,
+    turKazanilan: 0,
+    ikiYanlis: false,
     zamanDoldu: false,
     yeniRekor: false,
   };
@@ -463,6 +468,17 @@ function yaziliSayacDurdur() {
     clearInterval(yaziliSayac);
     yaziliSayac = null;
   }
+}
+
+function yaziliTurSifirla(o) {
+  o.secim1 = -1;
+  o.secim2 = -1;
+  o.yanlis1 = false;
+  o.yanlis2 = false;
+  o.kazanan = 0;
+  o.turKazanilan = 0;
+  o.ikiYanlis = false;
+  o.zamanDoldu = false;
 }
 
 function yaziliRekorAnahtari(sinifId, dersSlug, konuId) {
@@ -517,7 +533,7 @@ function yaziliIlerle() {
   if (o.indeks >= toplam - 1) {
     o.bitti = true;
     if (yaziliMod(o.sinifId, o.dersSlug) === "hizli") {
-      o.yeniRekor = yaziliRekorYaz(o.sinifId, o.dersSlug, o.puan, o.konuId);
+      o.yeniRekor = yaziliRekorYaz(o.sinifId, o.dersSlug, Math.max(o.puan1, o.puan2), o.konuId);
     }
   } else {
     o.indeks += 1;
@@ -526,10 +542,7 @@ function yaziliIlerle() {
     o.sonIsaret = "";
     o.cevap = "";
     o.kalanSure = YAZILI_HIZLI_SURE;
-    o.secim = -1;
-    o.sonHizliDogru = false;
-    o.sonKazanilan = 0;
-    o.zamanDoldu = false;
+    yaziliTurSifirla(o);
   }
   yaziliGoster();
 }
@@ -599,22 +612,28 @@ function yaziliSayacBaslat(o) {
   }, 1000);
 }
 
-function yaziliHizliSec(o, secim) {
-  if (o.secim !== -1 || o.zamanDoldu || o.bitti) return;
+function yaziliHizliSec(o, oyuncu, secim) {
+  if (oyuncu !== 1 && oyuncu !== 2) return;
+  if (o.bitti || o.kazanan || o.zamanDoldu || o.ikiYanlis) return;
+  const secimAnahtari = oyuncu === 1 ? "secim1" : "secim2";
+  if (o[secimAnahtari] !== -1) return; // Bu oyuncu bu turda zaten cevap verdi.
+
   const soru = yaziliSorulariAl(o)[o.indeks];
   if (!soru || !Array.isArray(soru.secenekler)) return;
   if (!Number.isInteger(secim) || secim < 0 || secim >= soru.secenekler.length) return;
 
-  yaziliSayacDurdur();
-  o.secim = secim;
-  o.sonHizliDogru = soru.secenekler[secim] === soru.dogru;
-  if (o.sonHizliDogru) {
-    o.dogru += 1;
-    o.sonKazanilan = 100 + o.kalanSure * 10;
-    o.puan += o.sonKazanilan;
+  o[secimAnahtari] = secim;
+  if (soru.secenekler[secim] === soru.dogru) {
+    yaziliSayacDurdur();
+    o.kazanan = oyuncu;
+    o.turKazanilan = 100 + o.kalanSure * 10;
+    o[`puan${oyuncu}`] += o.turKazanilan;
   } else {
-    o.yanlis += 1;
-    o.sonKazanilan = 0;
+    o[oyuncu === 1 ? "yanlis1" : "yanlis2"] = true;
+    if (o.yanlis1 && o.yanlis2) {
+      yaziliSayacDurdur();
+      o.ikiYanlis = true;
+    }
   }
   yaziliGoster();
 }
@@ -644,9 +663,9 @@ function yaziliBaglaHizli() {
     };
   }
 
-  if (!o.basladi || o.bitti || o.secim !== -1 || o.zamanDoldu) return;
-  document.querySelectorAll(".hizli-secenek").forEach((btn) => {
-    btn.onclick = () => yaziliHizliSec(o, Number(btn.dataset.secim));
+  if (!o.basladi || o.bitti || o.kazanan || o.zamanDoldu || o.ikiYanlis) return;
+  document.querySelectorAll(".hizli-secenek[data-oyuncu]").forEach((btn) => {
+    btn.onclick = () => yaziliHizliSec(o, Number(btn.dataset.oyuncu), Number(btn.dataset.secim));
   });
   yaziliSayacBaslat(o);
 }
@@ -682,7 +701,7 @@ function renderYazili() {
               : "Açık uçlu örnek sorular ve açıklamalı çözümlerle yazılıya hazırlan."}</p>
           <span class="badge">${konular.length
             ? `${konular.length} konu · ${Yazili.soruSayisi(yaziliSinifId, slug)} soru`
-            : `${Yazili.soruSayisi(yaziliSinifId, slug)} soru · ${hizli ? "Hızlı Eş Anlam" : "Çözümlü"}`}</span>
+            : `${Yazili.soruSayisi(yaziliSinifId, slug)} soru · ${hizli ? "Hızlı İki Kişilik" : "Çözümlü"}`}</span>
         </a>`;
     })
     .join("");
@@ -691,7 +710,7 @@ function renderYazili() {
     (slug) => yaziliMod(yaziliSinifId, slug) === "hizli"
   );
   const bilgiMetni = hizliDersVar
-    ? "Bu sınıftaki Türkçe çalışması kitaptan tamamen ayrıldı: Bilinmeyen kelimeler, Atasözleri ve Deyim, Yabancı kelimelerin türkçemize işlemesi. Her soruda 20 saniye; doğru cevap kadar hız da puan kazandırır."
+    ? "Bu sınıftaki Türkçe çalışması kitaptan tamamen ayrıldı: Bilinmeyen kelimeler, Atasözleri ve Deyim, Yabancı kelimelerin türkçemize işlemesi. Her soruda 20 saniye; iki oyuncu aynı soruyu görür, doğru cevabı ilk seçen puanı kazanır."
     : "Her soru açık uçludur. Cevabını yazman zorunlu değildir; önce düşün, sonra <b>Çözümü Göster</b> ile doğru cevabı ve açıklamasını gör.";
 
   app.innerHTML = `
@@ -720,7 +739,7 @@ function renderYazili() {
 
 function renderYaziliHizli(bilgi, sorular, o, konu) {
   yaziliSayacDurdur();
-  const konuAdi = konu ? konu.ad : "Hızlı Eş Anlam";
+  const konuAdi = konu ? konu.ad : "Hızlı Yarış";
   const konuHash = konu ? `#/yazili/${o.sinifId}/${o.dersSlug}/konu/${konu.id}` : "#/yazili";
   setBreadcrumb([
     { ad: "Ana Sayfa", hash: "#/" },
@@ -738,75 +757,99 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
     icerik = `
       <div class="hizli-giris">
         <div class="hizli-giris-ikon">${konu ? kacir(konu.ikon) : "⚡"}</div>
-        <h2>${kacir(konuAdi)}</h2>
-        <p>${kacir(konu ? konu.aciklama : "Az bilinen zor kelimelerin eş anlamlısını süre bitmeden yakala.")}</p>
-        <p><b>${toplam}</b> soru var. Her birinde 4 seçenek; doğru cevabı <b>20 saniye</b> içinde seç.</p>
+        <h2>${kacir(konuAdi)} — İki Kişilik Yarış</h2>
+        <p>${kacir(konu ? konu.aciklama : "Doğru cevabı ilk seçen puanı alır.")}</p>
+        <p><b>${toplam}</b> soru var. İki oyuncu aynı soruyu görür; doğru cevabı <b>ilk seçen</b> puanı kazanır.</p>
         <ul>
           <li>Doğru cevap: 100 puan + kalan her saniye için 10 puan.</li>
-          <li>Yanlış seçim veya sürenin dolması: 0 puan.</li>
-          <li>En yüksek puanın tarayıcında saklanır.</li>
+          <li>Yanlış seçen o tur için bekler; doğru cevabı diğer oyuncu seçebilir.</li>
+          <li>Süre dolarsa veya ikisi de yanlış seçerse o turu kimse kazanamaz.</li>
+          <li>En yüksek puan tarayıcında saklanır.</li>
         </ul>
-        <p class="hizli-rekor">Şu anki rekorun: <b>${rekor}</b> puan</p>
+        <p class="hizli-rekor">Şu anki rekor: <b>${rekor}</b> puan</p>
         <button type="button" class="btn-kaydet" id="btnHizliBasla">⚡ Başla</button>
       </div>`;
   } else if (o.bitti) {
     const rekor = yaziliRekorOku(o.sinifId, o.dersSlug, o.konuId);
-    const mesaj =
-      o.puan >= 1800
-        ? "Muhteşem! Hem doğru hem çok hızlısın."
-        : o.puan >= 1200
-          ? "Çok iyi! Kelime hazinen güçlü, biraz daha hızlanabilirsin."
-          : "Güzel başlangıç! Bilmediğin kelimelerin anlamlarını not al, tekrar dene.";
+    const enYuksek = Math.max(o.puan1, o.puan2);
+    const kazanan = o.puan1 === o.puan2 ? 0 : o.puan1 > o.puan2 ? 1 : 2;
+    const mesaj = kazanan
+      ? `${kazanan}. Oyuncu ${Math.abs(o.puan1 - o.puan2)} puan farkla önde bitirdi. Tekrar deneyin!`
+      : "İki oyuncu da aynı puanda: berabere! Tekrar deneyin.";
     icerik = `
       <div class="yazili-sonuc-kart hizli-sonuc">
         <div class="yazili-sonuc-ikon">🏆</div>
-        <h2>Yarışma tamamlandı!</h2>
+        <h2>${kazanan ? `${kazanan}. Oyuncu kazandı!` : "Berabere!"}</h2>
         ${o.yeniRekor ? '<span class="hizli-rekor-yeni">YENİ REKOR</span>' : ""}
-        <div class="yazili-sonuc-istatistik">
-          <div class="ozet-kart"><span class="ozet-etiket">Toplam puan</span><strong class="ozet-deger" style="color:#38bdf8">${o.puan}</strong></div>
-          <div class="ozet-kart"><span class="ozet-etiket">Doğru</span><strong class="ozet-deger" style="color:#22c55e">${o.dogru}</strong></div>
+        <div class="yazili-sonuc-istatistik hizli-iki-puan">
+          <div class="ozet-kart"><span class="ozet-etiket">1. Oyuncu</span><strong class="ozet-deger" style="color:#38bdf8">${o.puan1}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">2. Oyuncu</span><strong class="ozet-deger" style="color:#f472b6">${o.puan2}</strong></div>
           <div class="ozet-kart"><span class="ozet-etiket">En iyi puan</span><strong class="ozet-deger">${rekor}</strong></div>
         </div>
-        <p class="yazili-sonuc-not">${mesaj}</p>
+        <p class="yazili-sonuc-not">${kacir(mesaj)}</p>
         <div class="form-aksiyon">
           <button type="button" class="btn-kaydet" id="btnHizliTekrar">⚡ Tekrar Oyna</button>
-          <a class="btn-mini" href="${konuHash}">${konu ? "Konuya Dön" : "Ders Seç"}</a>
+          <a class="btn-mini" href="${konuHash}">Konuya Dön</a>
         </div>
       </div>`;
   } else {
     const soru = sorular[o.indeks];
-    const cevapVerildi = o.secim !== -1 || o.zamanDoldu;
+    const turBitti = Boolean(o.kazanan || o.zamanDoldu || o.ikiYanlis);
     const yuzde = Math.round((o.indeks / toplam) * 100);
-    const secenekler = soru.secenekler
-      .map((secenek, i) => {
-        let sinif = "hizli-secenek";
-        if (cevapVerildi) {
-          if (secenek === soru.dogru) sinif += " hizli-secenek-dogru";
-          else if (i === o.secim) sinif += " hizli-secenek-yanlis";
-          sinif += " hizli-secenek-pasif";
-        }
-        return `<button type="button" class="${sinif}" data-secim="${i}"${cevapVerildi ? " disabled" : ""}>
-          <span class="hizli-secenek-harf">${String.fromCharCode(65 + i)}</span>
-          <span>${kacir(secenek)}</span>
-        </button>`;
+
+    const oyuncuAlani = [1, 2]
+      .map((oyuncu) => {
+        const secim = oyuncu === 1 ? o.secim1 : o.secim2;
+        const yanlis = oyuncu === 1 ? o.yanlis1 : o.yanlis2;
+        const pasif = turBitti || secim !== -1;
+        const secenekler = soru.secenekler
+          .map((secenek, i) => {
+            let sinif = "hizli-secenek";
+            if (secenek === soru.dogru && turBitti) sinif += " hizli-secenek-dogru";
+            else if (i === secim && secenek !== soru.dogru) sinif += " hizli-secenek-yanlis";
+            if (pasif) sinif += " hizli-secenek-pasif";
+            return `<button type="button" class="${sinif}" data-oyuncu="${oyuncu}" data-secim="${i}"${pasif ? " disabled" : ""}>
+              <span class="hizli-secenek-harf">${String.fromCharCode(65 + i)}</span>
+              <span>${kacir(secenek)}</span>
+            </button>`;
+          })
+          .join("");
+        const durum = o.kazanan === oyuncu
+          ? `🏆 Kazandı +${o.turKazanilan}`
+          : yanlis && !turBitti
+            ? "✋ Yanlış, bu turda bekliyorsun"
+            : turBitti
+              ? ""
+              : "Cevabını seç";
+        const sinif = `hizli-oyuncu ${oyuncu === 1 ? "bir" : "iki"}${o.kazanan === oyuncu ? " hizli-oyuncu-kazandi" : ""}${yanlis ? " hizli-oyuncu-yanlis" : ""}`;
+        return `
+          <div class="${sinif}">
+            <div class="hizli-oyuncu-ust">
+              <span class="hizli-oyuncu-ad">${oyuncu}. Oyuncu</span>
+              <span class="hizli-oyuncu-puan">${o[`puan${oyuncu}`]} puan</span>
+            </div>
+            <div class="hizli-secenekler">${secenekler}</div>
+            ${durum ? `<div class="hizli-oyuncu-durum">${durum}</div>` : ""}
+          </div>`;
       })
       .join("");
 
     let geriBildirim = "";
-    if (cevapVerildi) {
-      const baslik = o.zamanDoldu
-        ? "⏰ Süre doldu!"
-        : o.sonHizliDogru
-          ? `✅ Doğru! +${o.sonKazanilan} puan`
-          : "❌ Yanlış seçim";
+    if (turBitti) {
+      const baslik = o.kazanan
+        ? `🏆 ${o.kazanan}. Oyuncu kazandı! +${o.turKazanilan} puan`
+        : o.ikiYanlis
+          ? "✋ İki oyuncu da yanlış seçti!"
+          : "⏰ Süre doldu!";
+      const sinif = o.kazanan ? "dogru" : o.ikiYanlis ? "yanlis" : "zaman";
       geriBildirim = `
-        <div class="hizli-geri ${o.zamanDoldu ? "zaman" : o.sonHizliDogru ? "dogru" : "yanlis"}">
+        <div class="hizli-geri ${sinif}">
           <strong>${baslik}</strong>
           <p>Doğru cevap: <b>${kacir(soru.dogru)}</b> — ${kacir(soru.anlam)}</p>
           <p class="hizli-cozum">${kacir(soru.cozum)}</p>
         </div>
         <div class="yazili-alt-aksiyon">
-          <button type="button" class="btn-kaydet" id="btnHizliSonraki">${o.indeks === toplam - 1 ? "🏁 Bitir" : "Sonraki Kelime →"}</button>
+          <button type="button" class="btn-kaydet" id="btnHizliSonraki">${o.indeks === toplam - 1 ? "🏁 Bitir" : "Sonraki Soru →"}</button>
         </div>`;
     }
 
@@ -816,30 +859,30 @@ function renderYaziliHizli(bilgi, sorular, o, konu) {
       </div>
       <div class="hizli-oyun">
         <div class="hizli-ust">
-          <span class="yazili-sayac">${konu && konu.id !== "kelimeler" ? "Soru" : "Kelime"} ${o.indeks + 1} / ${toplam}</span>
-          <span class="hizli-puan">Puan: <b>${o.puan}</b></span>
+          <span class="yazili-sayac">SORU ${o.indeks + 1} / ${toplam}</span>
+          <span class="hizli-puan"><span style="color:#38bdf8">1. Oyuncu <b>${o.puan1}</b></span> · <span style="color:#f472b6">2. Oyuncu <b>${o.puan2}</b></span></span>
         </div>
         <div class="hizli-sure-kabuk">
           <div class="hizli-sure-bilgi"><span>⏱ Kalan süre</span><strong><span id="hizliSure">${o.kalanSure}</span> sn</strong></div>
           <div class="hizli-sure-cubuk"><div id="hizliSureCubuk" class="hizli-sure-dolgu" style="width:${(o.kalanSure / YAZILI_HIZLI_SURE) * 100}%"></div></div>
         </div>
         <div class="hizli-kelime-kart">
-          <span class="hizli-etiket">${kacir(soru.etiket || "Bu kelimenin eş anlamlısını seç")}</span>
+          <span class="hizli-etiket">${kacir(soru.etiket || "Bu sorunun cevabını seç")}</span>
           <div class="hizli-kelime">${kacir(soru.kelime)}</div>
-          <div class="hizli-secenekler">${secenekler}</div>
+          <p class="hizli-soru-metni">${kacir(soru.s)}</p>
         </div>
+        <div class="hizli-iki-oyuncu">${oyuncuAlani}</div>
         ${geriBildirim}
       </div>`;
   }
 
   app.innerHTML = `
-    <a class="back-link" href="${konuHash}">← ${konu ? "Konu Seç" : "Ders Seç"}</a>
+    <a class="back-link" href="${konuHash}">← Konu Seç</a>
     <h1 class="page-title">⚡ ${kacir(bilgi.ders.ad)} — ${kacir(konuAdi)}</h1>
-    <p class="page-sub">${kacir(bilgi.sinif.ad)} · Kitaptan bağımsız hızlı yarışma · Doğru cevap kadar hız da puan kazandırır</p>
+    <p class="page-sub">${kacir(bilgi.sinif.ad)} · İki kişilik yarış · Doğru cevabı ilk seçen kazanır</p>
     ${icerik}`;
   yaziliBaglaHizli();
 }
-
 function renderYaziliDers(sinifId, dersSlug, konuId) {
   yaziliSayacDurdur();
   if (typeof Yazili === "undefined") return renderAnaSayfa();

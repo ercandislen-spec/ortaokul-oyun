@@ -825,7 +825,7 @@ body {
   .yazili-aksiyon .btn-mini { flex: 1 1 auto; }
 }
 
-/* ---------- Hızlı Eş Anlam Yarışması ---------- */
+/* ---------- Hızlı İki Kişilik Yarış ---------- */
 .hizli-ilerleme { background: linear-gradient(90deg, #f472b6, #a78bfa); }
 
 .hizli-giris {
@@ -888,7 +888,31 @@ body {
   margin-bottom: 8px;
   text-transform: uppercase;
 }
-.hizli-kelime { color: var(--accent); font-size: 2.3rem; font-weight: 900; line-height: 1.2; margin-bottom: 22px; }
+.hizli-kelime { color: var(--accent); font-size: 2.3rem; font-weight: 900; line-height: 1.2; margin-bottom: 8px; }
+.hizli-soru-metni { color: var(--muted); font-size: 0.92rem; line-height: 1.5; margin: 0 0 18px; }
+
+.hizli-iki-oyuncu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.hizli-oyuncu {
+  background: var(--card);
+  border: 2px solid #334155;
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.hizli-oyuncu.bir { border-top: 4px solid #38bdf8; }
+.hizli-oyuncu.iki { border-top: 4px solid #f472b6; }
+.hizli-oyuncu-kazandi { border-color: #22c55e !important; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35); }
+.hizli-oyuncu-yanlis:not(.hizli-oyuncu-kazandi) { opacity: 0.78; }
+.hizli-oyuncu-ust { align-items: center; display: flex; gap: 8px; justify-content: space-between; margin-bottom: 10px; }
+.hizli-oyuncu-ad { font-size: 1rem; font-weight: 900; }
+.hizli-oyuncu.bir .hizli-oyuncu-ad { color: #38bdf8; }
+.hizli-oyuncu.iki .hizli-oyuncu-ad { color: #f472b6; }
+.hizli-oyuncu-puan { color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.hizli-oyuncu-durum { color: var(--muted); font-size: 0.78rem; font-weight: 800; margin-top: 10px; min-height: 20px; text-align: center; }
+.hizli-oyuncu-kazandi .hizli-oyuncu-durum { color: #4ade80; }
+.hizli-oyuncu-yanlis .hizli-oyuncu-durum { color: #f87171; }
+.hizli-oyuncu .hizli-secenekler { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hizli-oyuncu .hizli-secenek { font-size: 0.9rem; gap: 8px; min-height: 56px; padding: 10px 12px; }
+.hizli-oyuncu .hizli-secenek-harf { flex-basis: 28px; line-height: 26px; }
 
 .hizli-secenekler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .hizli-secenek {
@@ -961,8 +985,13 @@ body {
   padding: 5px 14px;
 }
 
+@media (max-width: 760px) {
+  .hizli-iki-oyuncu { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 560px) {
   .hizli-secenekler { grid-template-columns: 1fr; }
+  .hizli-oyuncu .hizli-secenekler { grid-template-columns: 1fr; }
   .hizli-kelime { font-size: 1.9rem; }
   .hizli-secenek { min-height: 60px; }
 }
