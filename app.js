@@ -429,10 +429,11 @@ function yaziliDersBilgisi(sinifId, dersSlug) {
   return ders ? { sinif, ders } : null;
 }
 
-function yaziliOturumYeni(sinifId, dersSlug) {
+function yaziliOturumYeni(sinifId, dersSlug, konuId) {
   return {
     sinifId: Number(sinifId),
     dersSlug: dersSlug,
+    konuId: konuId || null,
     indeks: 0,
     acik: false,
     isaretlendi: false,
@@ -464,38 +465,59 @@ function yaziliSayacDurdur() {
   }
 }
 
-function yaziliRekorAnahtari(sinifId, dersSlug) {
-  return `${YAZILI_HIZLI_REKOR}:${sinifId}:${dersSlug}`;
+function yaziliRekorAnahtari(sinifId, dersSlug, konuId) {
+  const temel = `${YAZILI_HIZLI_REKOR}:${sinifId}:${dersSlug}`;
+  return konuId ? `${temel}:${konuId}` : temel;
 }
 
-function yaziliRekorOku(sinifId, dersSlug) {
+function yaziliRekorOku(sinifId, dersSlug, konuId) {
   try {
-    return Number(localStorage.getItem(yaziliRekorAnahtari(sinifId, dersSlug))) || 0;
+    const rekor = Number(localStorage.getItem(yaziliRekorAnahtari(sinifId, dersSlug, konuId))) || 0;
+    if (rekor || !konuId) return rekor;
+    // Eski "kelimeler" rekoru konu anahtarı olmadan saklanmıştı.
+    if (konuId === "kelimeler") {
+      return Number(localStorage.getItem(yaziliRekorAnahtari(sinifId, dersSlug))) || 0;
+    }
+    return 0;
   } catch (e) {
     return 0;
   }
 }
 
-function yaziliRekorYaz(sinifId, dersSlug, puan) {
-  const onceki = yaziliRekorOku(sinifId, dersSlug);
+function yaziliRekorYaz(sinifId, dersSlug, puan, konuId) {
+  const onceki = yaziliRekorOku(sinifId, dersSlug, konuId);
   if (puan <= onceki) return false;
   try {
-    localStorage.setItem(yaziliRekorAnahtari(sinifId, dersSlug), String(puan));
+    localStorage.setItem(yaziliRekorAnahtari(sinifId, dersSlug, konuId), String(puan));
+    if (konuId === "kelimeler") {
+      localStorage.setItem(yaziliRekorAnahtari(sinifId, dersSlug), String(puan));
+    }
   } catch (e) {
     // depolama kapalıysa rekor yalnızca bu oturumda geçerli olur
   }
   return true;
 }
 
+function yaziliSorulariAl(o) {
+  if (!o || typeof Yazili === "undefined") return [];
+  return Yazili.sorulariAl(o.sinifId, o.dersSlug, o.konuId);
+}
+
+function yaziliGoster() {
+  const o = yaziliOturum;
+  if (!o) return;
+  renderYaziliDers(o.sinifId, o.dersSlug, o.konuId);
+}
+
 function yaziliIlerle() {
   const o = yaziliOturum;
   if (!o || typeof Yazili === "undefined") return;
   yaziliSayacDurdur();
-  const toplam = Yazili.sorulariAl(o.sinifId, o.dersSlug).length;
+  const toplam = yaziliSorulariAl(o).length;
   if (o.indeks >= toplam - 1) {
     o.bitti = true;
     if (yaziliMod(o.sinifId, o.dersSlug) === "hizli") {
-      o.yeniRekor = yaziliRekorYaz(o.sinifId, o.dersSlug, o.puan);
+      o.yeniRekor = yaziliRekorYaz(o.sinifId, o.dersSlug, o.puan, o.konuId);
     }
   } else {
     o.indeks += 1;
@@ -509,7 +531,7 @@ function yaziliIlerle() {
     o.sonKazanilan = 0;
     o.zamanDoldu = false;
   }
-  renderYaziliDers(o.sinifId, o.dersSlug);
+  yaziliGoster();
 }
 
 function yaziliBagla() {
@@ -522,7 +544,7 @@ function yaziliBagla() {
       const cevap = document.getElementById("yaziliCevap");
       if (cevap) o.cevap = cevap.value;
       o.acik = true;
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliGoster();
     };
   }
 
@@ -532,7 +554,7 @@ function yaziliBagla() {
       o.dogru += 1;
       o.isaretlendi = true;
       o.sonIsaret = "dogru";
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliGoster();
     };
   }
 
@@ -542,7 +564,7 @@ function yaziliBagla() {
       o.yanlis += 1;
       o.isaretlendi = true;
       o.sonIsaret = "yanlis";
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliGoster();
     };
   }
 
@@ -555,8 +577,8 @@ function yaziliBagla() {
   const tekrarBtn = document.getElementById("btnYaziliTekrar");
   if (tekrarBtn) {
     tekrarBtn.onclick = () => {
-      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug);
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug, o.konuId);
+      yaziliGoster();
     };
   }
 }
@@ -572,14 +594,14 @@ function yaziliSayacBaslat(o) {
     if (o.kalanSure === 0) {
       yaziliSayacDurdur();
       o.zamanDoldu = true;
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliGoster();
     }
   }, 1000);
 }
 
 function yaziliHizliSec(o, secim) {
   if (o.secim !== -1 || o.zamanDoldu || o.bitti) return;
-  const soru = Yazili.sorulariAl(o.sinifId, o.dersSlug)[o.indeks];
+  const soru = yaziliSorulariAl(o)[o.indeks];
   if (!soru || !Array.isArray(soru.secenekler)) return;
   if (!Number.isInteger(secim) || secim < 0 || secim >= soru.secenekler.length) return;
 
@@ -594,7 +616,7 @@ function yaziliHizliSec(o, secim) {
     o.yanlis += 1;
     o.sonKazanilan = 0;
   }
-  renderYaziliDers(o.sinifId, o.dersSlug);
+  yaziliGoster();
 }
 
 function yaziliBaglaHizli() {
@@ -605,7 +627,7 @@ function yaziliBaglaHizli() {
   if (baslaBtn) {
     baslaBtn.onclick = () => {
       o.basladi = true;
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliGoster();
     };
     return;
   }
@@ -616,9 +638,9 @@ function yaziliBaglaHizli() {
   const tekrarBtn = document.getElementById("btnHizliTekrar");
   if (tekrarBtn) {
     tekrarBtn.onclick = () => {
-      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug);
+      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug, o.konuId);
       yaziliOturum.basladi = true;
-      renderYaziliDers(o.sinifId, o.dersSlug);
+      yaziliGoster();
     };
   }
 
@@ -646,14 +668,21 @@ function renderYazili() {
       const bilgi = yaziliDersBilgisi(yaziliSinifId, slug);
       const ders = bilgi ? bilgi.ders : null;
       const hizli = yaziliMod(yaziliSinifId, slug) === "hizli";
+      const konular = hizli && typeof Yazili.konular === "function"
+        ? Yazili.konular(yaziliSinifId, slug)
+        : [];
       return `
         <a class="card class-${yaziliSinifId} yazili-ders-kart" href="#/yazili/${yaziliSinifId}/${slug}">
           <span class="icon">${ders ? ders.ikon : "📘"}</span>
           <h2>${kacir(ders ? ders.ad : slug)}</h2>
-          <p>${hizli
-            ? "Az bilinen zor kelimelerin eş anlamlısını süre bitmeden yakala. Hızlı ve doğru seçen kazanır!"
-            : "Açık uçlu örnek sorular ve açıklamalı çözümlerle yazılıya hazırlan."}</p>
-          <span class="badge">${Yazili.soruSayisi(yaziliSinifId, slug)} soru · ${hizli ? "Hızlı Eş Anlam" : "Çözümlü"}</span>
+          <p>${konular.length
+            ? "Kitaptan bağımsız üç konu: Bilinmeyen kelimeler, Atasözleri ve Deyim, Yabancı kelimelerin türkçemize işlemesi."
+            : hizli
+              ? "Az bilinen zor kelimelerin eş anlamlısını süre bitmeden yakala. Hızlı ve doğru seçen kazanır!"
+              : "Açık uçlu örnek sorular ve açıklamalı çözümlerle yazılıya hazırlan."}</p>
+          <span class="badge">${konular.length
+            ? `${konular.length} konu · ${Yazili.soruSayisi(yaziliSinifId, slug)} soru`
+            : `${Yazili.soruSayisi(yaziliSinifId, slug)} soru · ${hizli ? "Hızlı Eş Anlam" : "Çözümlü"}`}</span>
         </a>`;
     })
     .join("");
@@ -662,7 +691,7 @@ function renderYazili() {
     (slug) => yaziliMod(yaziliSinifId, slug) === "hizli"
   );
   const bilgiMetni = hizliDersVar
-    ? "Bu sınıftaki Türkçe çalışması kitap konularından çıkarıldı: az bilinen zor kelimelerin eş anlamlısını 20 saniye içinde seç. Doğru cevap kadar hız da puan kazandırır."
+    ? "Bu sınıftaki Türkçe çalışması kitaptan tamamen ayrıldı: Bilinmeyen kelimeler, Atasözleri ve Deyim, Yabancı kelimelerin türkçemize işlemesi. Her soruda 20 saniye; doğru cevap kadar hız da puan kazandırır."
     : "Her soru açık uçludur. Cevabını yazman zorunlu değildir; önce düşün, sonra <b>Çözümü Göster</b> ile doğru cevabı ve açıklamasını gör.";
 
   app.innerHTML = `
@@ -689,25 +718,29 @@ function renderYazili() {
   };
 }
 
-function renderYaziliHizli(bilgi, sorular, o) {
+function renderYaziliHizli(bilgi, sorular, o, konu) {
   yaziliSayacDurdur();
+  const konuAdi = konu ? konu.ad : "Hızlı Eş Anlam";
+  const konuHash = konu ? `#/yazili/${o.sinifId}/${o.dersSlug}/konu/${konu.id}` : "#/yazili";
   setBreadcrumb([
     { ad: "Ana Sayfa", hash: "#/" },
     { ad: "Yazılı Çalışma", hash: "#/yazili" },
-    { ad: "Hızlı Eş Anlam" },
+    { ad: bilgi.ders.ad, hash: `#/yazili/${o.sinifId}/${o.dersSlug}` },
+    { ad: konuAdi },
   ]);
-  document.title = `${bilgi.ders.ad} — Hızlı Eş Anlam`;
+  document.title = `${bilgi.ders.ad} — ${konuAdi}`;
 
   const toplam = sorular.length;
   let icerik;
 
   if (!o.basladi && !o.bitti) {
-    const rekor = yaziliRekorOku(o.sinifId, o.dersSlug);
+    const rekor = yaziliRekorOku(o.sinifId, o.dersSlug, o.konuId);
     icerik = `
       <div class="hizli-giris">
-        <div class="hizli-giris-ikon">⚡</div>
-        <h2>Eş Anlamlı Kelime Yarışması</h2>
-        <p><b>${toplam}</b> zor ve az bilinen Türkçe kelime var. Her birinde 4 seçenek; doğru eş anlamlıyı <b>20 saniye</b> içinde seç.</p>
+        <div class="hizli-giris-ikon">${konu ? kacir(konu.ikon) : "⚡"}</div>
+        <h2>${kacir(konuAdi)}</h2>
+        <p>${kacir(konu ? konu.aciklama : "Az bilinen zor kelimelerin eş anlamlısını süre bitmeden yakala.")}</p>
+        <p><b>${toplam}</b> soru var. Her birinde 4 seçenek; doğru cevabı <b>20 saniye</b> içinde seç.</p>
         <ul>
           <li>Doğru cevap: 100 puan + kalan her saniye için 10 puan.</li>
           <li>Yanlış seçim veya sürenin dolması: 0 puan.</li>
@@ -717,7 +750,7 @@ function renderYaziliHizli(bilgi, sorular, o) {
         <button type="button" class="btn-kaydet" id="btnHizliBasla">⚡ Başla</button>
       </div>`;
   } else if (o.bitti) {
-    const rekor = yaziliRekorOku(o.sinifId, o.dersSlug);
+    const rekor = yaziliRekorOku(o.sinifId, o.dersSlug, o.konuId);
     const mesaj =
       o.puan >= 1800
         ? "Muhteşem! Hem doğru hem çok hızlısın."
@@ -737,7 +770,7 @@ function renderYaziliHizli(bilgi, sorular, o) {
         <p class="yazili-sonuc-not">${mesaj}</p>
         <div class="form-aksiyon">
           <button type="button" class="btn-kaydet" id="btnHizliTekrar">⚡ Tekrar Oyna</button>
-          <a class="btn-mini" href="#/yazili">Ders Seç</a>
+          <a class="btn-mini" href="${konuHash}">${konu ? "Konuya Dön" : "Ders Seç"}</a>
         </div>
       </div>`;
   } else {
@@ -783,7 +816,7 @@ function renderYaziliHizli(bilgi, sorular, o) {
       </div>
       <div class="hizli-oyun">
         <div class="hizli-ust">
-          <span class="yazili-sayac">Kelime ${o.indeks + 1} / ${toplam}</span>
+          <span class="yazili-sayac">${konu && konu.id !== "kelimeler" ? "Soru" : "Kelime"} ${o.indeks + 1} / ${toplam}</span>
           <span class="hizli-puan">Puan: <b>${o.puan}</b></span>
         </div>
         <div class="hizli-sure-kabuk">
@@ -791,7 +824,7 @@ function renderYaziliHizli(bilgi, sorular, o) {
           <div class="hizli-sure-cubuk"><div id="hizliSureCubuk" class="hizli-sure-dolgu" style="width:${(o.kalanSure / YAZILI_HIZLI_SURE) * 100}%"></div></div>
         </div>
         <div class="hizli-kelime-kart">
-          <span class="hizli-etiket">Bu kelimenin eş anlamlısını seç</span>
+          <span class="hizli-etiket">${kacir(soru.etiket || "Bu kelimenin eş anlamlısını seç")}</span>
           <div class="hizli-kelime">${kacir(soru.kelime)}</div>
           <div class="hizli-secenekler">${secenekler}</div>
         </div>
@@ -800,31 +833,72 @@ function renderYaziliHizli(bilgi, sorular, o) {
   }
 
   app.innerHTML = `
-    <a class="back-link" href="#/yazili">← Ders Seç</a>
-    <h1 class="page-title">⚡ ${kacir(bilgi.ders.ad)} — Hızlı Eş Anlam</h1>
-    <p class="page-sub">${kacir(bilgi.sinif.ad)} · Az bilinen zor kelimeler · Hızlı seçen kazanır</p>
+    <a class="back-link" href="${konuHash}">← ${konu ? "Konu Seç" : "Ders Seç"}</a>
+    <h1 class="page-title">⚡ ${kacir(bilgi.ders.ad)} — ${kacir(konuAdi)}</h1>
+    <p class="page-sub">${kacir(bilgi.sinif.ad)} · Kitaptan bağımsız hızlı yarışma · Doğru cevap kadar hız da puan kazandırır</p>
     ${icerik}`;
   yaziliBaglaHizli();
 }
 
-function renderYaziliDers(sinifId, dersSlug) {
+function renderYaziliDers(sinifId, dersSlug, konuId) {
   yaziliSayacDurdur();
   if (typeof Yazili === "undefined") return renderAnaSayfa();
   const bilgi = yaziliDersBilgisi(sinifId, dersSlug);
-  const sorular = Yazili.sorulariAl(sinifId, dersSlug);
-  if (!bilgi || !sorular.length) return renderYazili();
-
+  if (!bilgi) return renderYazili();
   yaziliSinifId = Number(sinifId);
+
+  const hizli = yaziliMod(sinifId, dersSlug) === "hizli";
+  const konular = hizli && typeof Yazili.konular === "function"
+    ? Yazili.konular(sinifId, dersSlug)
+    : [];
+
+  if (konular.length && !konuId) {
+    yaziliOturum = null; // Konu seçimine dönünce yarım kalan yarışma sıfırlansın.
+    setBreadcrumb([
+      { ad: "Ana Sayfa", hash: "#/" },
+      { ad: "Yazılı Çalışma", hash: "#/yazili" },
+      { ad: bilgi.ders.ad },
+    ]);
+    document.title = `${bilgi.ders.ad} — Konular`;
+    const kartlar = konular
+      .map((k) => {
+        const adet = Yazili.soruSayisi(sinifId, dersSlug, k.id);
+        const rekor = yaziliRekorOku(sinifId, dersSlug, k.id);
+        return `
+          <a class="card class-${sinifId} yazili-ders-kart" href="#/yazili/${sinifId}/${dersSlug}/konu/${k.id}">
+            <span class="icon">${k.ikon}</span>
+            <h2>${kacir(k.ad)}</h2>
+            <p>${kacir(k.aciklama)}</p>
+            <span class="badge">${adet} soru · Rekor: ${rekor}</span>
+          </a>`;
+      })
+      .join("");
+    app.innerHTML = `
+      <a class="back-link" href="#/yazili">← Ders Seç</a>
+      <h1 class="page-title">📚 ${kacir(bilgi.ders.ad)} — Konular</h1>
+      <p class="page-sub">Devlet kitabından bağımsız üç konu. Biri seç, 20 saniyelik hızlı yarışmaya başla.</p>
+      <section class="kocluk-panel yazili-panel"><div class="grid">${kartlar}</div></section>`;
+    return;
+  }
+
+  const seciliKonu = konular.find((k) => k.id === konuId) || null;
+  if (konular.length && !seciliKonu) return renderYaziliDers(sinifId, dersSlug);
+
+  const aktifKonuId = seciliKonu ? seciliKonu.id : null;
+  const sorular = Yazili.sorulariAl(sinifId, dersSlug, aktifKonuId);
+  if (!sorular.length) return renderYazili();
+
   if (
     !yaziliOturum ||
     Number(yaziliOturum.sinifId) !== yaziliSinifId ||
-    yaziliOturum.dersSlug !== dersSlug
+    yaziliOturum.dersSlug !== dersSlug ||
+    (yaziliOturum.konuId || null) !== aktifKonuId
   ) {
-    yaziliOturum = yaziliOturumYeni(sinifId, dersSlug);
+    yaziliOturum = yaziliOturumYeni(sinifId, dersSlug, aktifKonuId);
   }
 
   const o = yaziliOturum;
-  if (yaziliMod(sinifId, dersSlug) === "hizli") return renderYaziliHizli(bilgi, sorular, o);
+  if (hizli) return renderYaziliHizli(bilgi, sorular, o, seciliKonu);
 
   const toplam = sorular.length;
   const soru = sorular[o.indeks];
@@ -1174,6 +1248,9 @@ function router() {
   if (parts.length === 0) return renderAnaSayfa();
   if (parts[0] === "kocluk") return renderKocluk();
   if (parts[0] === "yazili") {
+    if (parts.length === 5 && parts[3] === "konu") {
+      return renderYaziliDers(parseInt(parts[1], 10), parts[2], parts[4]);
+    }
     if (parts.length === 3) return renderYaziliDers(parseInt(parts[1], 10), parts[2]);
     return renderYazili();
   }
