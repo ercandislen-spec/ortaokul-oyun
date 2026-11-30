@@ -4,6 +4,10 @@ const breadcrumb = document.getElementById("breadcrumb");
 let koclukSinifId = null;
 let yaziliSinifId = null;
 let yaziliOturum = null;
+let yaziliSayac = null;
+
+const YAZILI_HIZLI_SURE = 20;
+const YAZILI_HIZLI_REKOR = "yaziliHizliRekor_v1";
 
 function setBreadcrumb(parts) {
   breadcrumb.innerHTML = parts
@@ -437,21 +441,73 @@ function yaziliOturumYeni(sinifId, dersSlug) {
     yanlis: 0,
     bitti: false,
     cevap: "",
+    basladi: false,
+    kalanSure: YAZILI_HIZLI_SURE,
+    puan: 0,
+    secim: -1,
+    sonHizliDogru: false,
+    sonKazanilan: 0,
+    zamanDoldu: false,
+    yeniRekor: false,
   };
+}
+
+function yaziliMod(sinifId, dersSlug) {
+  if (typeof Yazili === "undefined" || typeof Yazili.mod !== "function") return "acik";
+  return Yazili.mod(sinifId, dersSlug);
+}
+
+function yaziliSayacDurdur() {
+  if (yaziliSayac !== null) {
+    clearInterval(yaziliSayac);
+    yaziliSayac = null;
+  }
+}
+
+function yaziliRekorAnahtari(sinifId, dersSlug) {
+  return `${YAZILI_HIZLI_REKOR}:${sinifId}:${dersSlug}`;
+}
+
+function yaziliRekorOku(sinifId, dersSlug) {
+  try {
+    return Number(localStorage.getItem(yaziliRekorAnahtari(sinifId, dersSlug))) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function yaziliRekorYaz(sinifId, dersSlug, puan) {
+  const onceki = yaziliRekorOku(sinifId, dersSlug);
+  if (puan <= onceki) return false;
+  try {
+    localStorage.setItem(yaziliRekorAnahtari(sinifId, dersSlug), String(puan));
+  } catch (e) {
+    // depolama kapalıysa rekor yalnızca bu oturumda geçerli olur
+  }
+  return true;
 }
 
 function yaziliIlerle() {
   const o = yaziliOturum;
   if (!o || typeof Yazili === "undefined") return;
+  yaziliSayacDurdur();
   const toplam = Yazili.sorulariAl(o.sinifId, o.dersSlug).length;
   if (o.indeks >= toplam - 1) {
     o.bitti = true;
+    if (yaziliMod(o.sinifId, o.dersSlug) === "hizli") {
+      o.yeniRekor = yaziliRekorYaz(o.sinifId, o.dersSlug, o.puan);
+    }
   } else {
     o.indeks += 1;
     o.acik = false;
     o.isaretlendi = false;
     o.sonIsaret = "";
     o.cevap = "";
+    o.kalanSure = YAZILI_HIZLI_SURE;
+    o.secim = -1;
+    o.sonHizliDogru = false;
+    o.sonKazanilan = 0;
+    o.zamanDoldu = false;
   }
   renderYaziliDers(o.sinifId, o.dersSlug);
 }
@@ -505,6 +561,74 @@ function yaziliBagla() {
   }
 }
 
+function yaziliSayacBaslat(o) {
+  yaziliSayacDurdur();
+  yaziliSayac = setInterval(() => {
+    o.kalanSure = Math.max(0, o.kalanSure - 1);
+    const sureEl = document.getElementById("hizliSure");
+    if (sureEl) sureEl.textContent = o.kalanSure;
+    const cubuk = document.getElementById("hizliSureCubuk");
+    if (cubuk) cubuk.style.width = `${(o.kalanSure / YAZILI_HIZLI_SURE) * 100}%`;
+    if (o.kalanSure === 0) {
+      yaziliSayacDurdur();
+      o.zamanDoldu = true;
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    }
+  }, 1000);
+}
+
+function yaziliHizliSec(o, secim) {
+  if (o.secim !== -1 || o.zamanDoldu || o.bitti) return;
+  const soru = Yazili.sorulariAl(o.sinifId, o.dersSlug)[o.indeks];
+  if (!soru || !Array.isArray(soru.secenekler)) return;
+  if (!Number.isInteger(secim) || secim < 0 || secim >= soru.secenekler.length) return;
+
+  yaziliSayacDurdur();
+  o.secim = secim;
+  o.sonHizliDogru = soru.secenekler[secim] === soru.dogru;
+  if (o.sonHizliDogru) {
+    o.dogru += 1;
+    o.sonKazanilan = 100 + o.kalanSure * 10;
+    o.puan += o.sonKazanilan;
+  } else {
+    o.yanlis += 1;
+    o.sonKazanilan = 0;
+  }
+  renderYaziliDers(o.sinifId, o.dersSlug);
+}
+
+function yaziliBaglaHizli() {
+  const o = yaziliOturum;
+  if (!o) return;
+
+  const baslaBtn = document.getElementById("btnHizliBasla");
+  if (baslaBtn) {
+    baslaBtn.onclick = () => {
+      o.basladi = true;
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    };
+    return;
+  }
+
+  const sonrakiBtn = document.getElementById("btnHizliSonraki");
+  if (sonrakiBtn) sonrakiBtn.onclick = yaziliIlerle;
+
+  const tekrarBtn = document.getElementById("btnHizliTekrar");
+  if (tekrarBtn) {
+    tekrarBtn.onclick = () => {
+      yaziliOturum = yaziliOturumYeni(o.sinifId, o.dersSlug);
+      yaziliOturum.basladi = true;
+      renderYaziliDers(o.sinifId, o.dersSlug);
+    };
+  }
+
+  if (!o.basladi || o.bitti || o.secim !== -1 || o.zamanDoldu) return;
+  document.querySelectorAll(".hizli-secenek").forEach((btn) => {
+    btn.onclick = () => yaziliHizliSec(o, Number(btn.dataset.secim));
+  });
+  yaziliSayacBaslat(o);
+}
+
 function renderYazili() {
   if (typeof Yazili === "undefined") return renderAnaSayfa();
   setBreadcrumb([
@@ -521,15 +645,25 @@ function renderYazili() {
     .map((slug) => {
       const bilgi = yaziliDersBilgisi(yaziliSinifId, slug);
       const ders = bilgi ? bilgi.ders : null;
+      const hizli = yaziliMod(yaziliSinifId, slug) === "hizli";
       return `
         <a class="card class-${yaziliSinifId} yazili-ders-kart" href="#/yazili/${yaziliSinifId}/${slug}">
           <span class="icon">${ders ? ders.ikon : "📘"}</span>
           <h2>${kacir(ders ? ders.ad : slug)}</h2>
-          <p>Açık uçlu örnek sorular ve açıklamalı çözümlerle yazılıya hazırlan.</p>
-          <span class="badge">${Yazili.soruSayisi(yaziliSinifId, slug)} soru · Çözümlü</span>
+          <p>${hizli
+            ? "Az bilinen zor kelimelerin eş anlamlısını süre bitmeden yakala. Hızlı ve doğru seçen kazanır!"
+            : "Açık uçlu örnek sorular ve açıklamalı çözümlerle yazılıya hazırlan."}</p>
+          <span class="badge">${Yazili.soruSayisi(yaziliSinifId, slug)} soru · ${hizli ? "Hızlı Eş Anlam" : "Çözümlü"}</span>
         </a>`;
     })
     .join("");
+
+  const hizliDersVar = Yazili.dersler(yaziliSinifId).some(
+    (slug) => yaziliMod(yaziliSinifId, slug) === "hizli"
+  );
+  const bilgiMetni = hizliDersVar
+    ? "Bu sınıftaki Türkçe çalışması kitap konularından çıkarıldı: az bilinen zor kelimelerin eş anlamlısını 20 saniye içinde seç. Doğru cevap kadar hız da puan kazandırır."
+    : "Her soru açık uçludur. Cevabını yazman zorunlu değildir; önce düşün, sonra <b>Çözümü Göster</b> ile doğru cevabı ve açıklamasını gör.";
 
   app.innerHTML = `
     <a class="back-link" href="#/">← Ana Sayfa</a>
@@ -545,7 +679,7 @@ function renderYazili() {
         </label>
         <a class="btn-mini" href="#/kocluk">📈 Koçluk Merkezi</a>
       </div>
-      <p class="yazili-bilgi">Her soru açık uçludur. Cevabını yazman zorunlu değildir; önce düşün, sonra <b>Çözümü Göster</b> ile doğru cevabı ve açıklamasını gör.</p>
+      <p class="yazili-bilgi">${bilgiMetni}</p>
       <div class="grid">${kartlar}</div>
     </section>`;
 
@@ -555,7 +689,126 @@ function renderYazili() {
   };
 }
 
+function renderYaziliHizli(bilgi, sorular, o) {
+  yaziliSayacDurdur();
+  setBreadcrumb([
+    { ad: "Ana Sayfa", hash: "#/" },
+    { ad: "Yazılı Çalışma", hash: "#/yazili" },
+    { ad: "Hızlı Eş Anlam" },
+  ]);
+  document.title = `${bilgi.ders.ad} — Hızlı Eş Anlam`;
+
+  const toplam = sorular.length;
+  let icerik;
+
+  if (!o.basladi && !o.bitti) {
+    const rekor = yaziliRekorOku(o.sinifId, o.dersSlug);
+    icerik = `
+      <div class="hizli-giris">
+        <div class="hizli-giris-ikon">⚡</div>
+        <h2>Eş Anlamlı Kelime Yarışması</h2>
+        <p><b>${toplam}</b> zor ve az bilinen Türkçe kelime var. Her birinde 4 seçenek; doğru eş anlamlıyı <b>20 saniye</b> içinde seç.</p>
+        <ul>
+          <li>Doğru cevap: 100 puan + kalan her saniye için 10 puan.</li>
+          <li>Yanlış seçim veya sürenin dolması: 0 puan.</li>
+          <li>En yüksek puanın tarayıcında saklanır.</li>
+        </ul>
+        <p class="hizli-rekor">Şu anki rekorun: <b>${rekor}</b> puan</p>
+        <button type="button" class="btn-kaydet" id="btnHizliBasla">⚡ Başla</button>
+      </div>`;
+  } else if (o.bitti) {
+    const rekor = yaziliRekorOku(o.sinifId, o.dersSlug);
+    const mesaj =
+      o.puan >= 1800
+        ? "Muhteşem! Hem doğru hem çok hızlısın."
+        : o.puan >= 1200
+          ? "Çok iyi! Kelime hazinen güçlü, biraz daha hızlanabilirsin."
+          : "Güzel başlangıç! Bilmediğin kelimelerin anlamlarını not al, tekrar dene.";
+    icerik = `
+      <div class="yazili-sonuc-kart hizli-sonuc">
+        <div class="yazili-sonuc-ikon">🏆</div>
+        <h2>Yarışma tamamlandı!</h2>
+        ${o.yeniRekor ? '<span class="hizli-rekor-yeni">YENİ REKOR</span>' : ""}
+        <div class="yazili-sonuc-istatistik">
+          <div class="ozet-kart"><span class="ozet-etiket">Toplam puan</span><strong class="ozet-deger" style="color:#38bdf8">${o.puan}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">Doğru</span><strong class="ozet-deger" style="color:#22c55e">${o.dogru}</strong></div>
+          <div class="ozet-kart"><span class="ozet-etiket">En iyi puan</span><strong class="ozet-deger">${rekor}</strong></div>
+        </div>
+        <p class="yazili-sonuc-not">${mesaj}</p>
+        <div class="form-aksiyon">
+          <button type="button" class="btn-kaydet" id="btnHizliTekrar">⚡ Tekrar Oyna</button>
+          <a class="btn-mini" href="#/yazili">Ders Seç</a>
+        </div>
+      </div>`;
+  } else {
+    const soru = sorular[o.indeks];
+    const cevapVerildi = o.secim !== -1 || o.zamanDoldu;
+    const yuzde = Math.round((o.indeks / toplam) * 100);
+    const secenekler = soru.secenekler
+      .map((secenek, i) => {
+        let sinif = "hizli-secenek";
+        if (cevapVerildi) {
+          if (secenek === soru.dogru) sinif += " hizli-secenek-dogru";
+          else if (i === o.secim) sinif += " hizli-secenek-yanlis";
+          sinif += " hizli-secenek-pasif";
+        }
+        return `<button type="button" class="${sinif}" data-secim="${i}"${cevapVerildi ? " disabled" : ""}>
+          <span class="hizli-secenek-harf">${String.fromCharCode(65 + i)}</span>
+          <span>${kacir(secenek)}</span>
+        </button>`;
+      })
+      .join("");
+
+    let geriBildirim = "";
+    if (cevapVerildi) {
+      const baslik = o.zamanDoldu
+        ? "⏰ Süre doldu!"
+        : o.sonHizliDogru
+          ? `✅ Doğru! +${o.sonKazanilan} puan`
+          : "❌ Yanlış seçim";
+      geriBildirim = `
+        <div class="hizli-geri ${o.zamanDoldu ? "zaman" : o.sonHizliDogru ? "dogru" : "yanlis"}">
+          <strong>${baslik}</strong>
+          <p>Doğru cevap: <b>${kacir(soru.dogru)}</b> — ${kacir(soru.anlam)}</p>
+          <p class="hizli-cozum">${kacir(soru.cozum)}</p>
+        </div>
+        <div class="yazili-alt-aksiyon">
+          <button type="button" class="btn-kaydet" id="btnHizliSonraki">${o.indeks === toplam - 1 ? "🏁 Bitir" : "Sonraki Kelime →"}</button>
+        </div>`;
+    }
+
+    icerik = `
+      <div class="yazili-ilerleme" aria-label="İlerleme">
+        <div class="yazili-ilerleme-dolgu hizli-ilerleme" style="width:${yuzde}%"></div>
+      </div>
+      <div class="hizli-oyun">
+        <div class="hizli-ust">
+          <span class="yazili-sayac">Kelime ${o.indeks + 1} / ${toplam}</span>
+          <span class="hizli-puan">Puan: <b>${o.puan}</b></span>
+        </div>
+        <div class="hizli-sure-kabuk">
+          <div class="hizli-sure-bilgi"><span>⏱ Kalan süre</span><strong><span id="hizliSure">${o.kalanSure}</span> sn</strong></div>
+          <div class="hizli-sure-cubuk"><div id="hizliSureCubuk" class="hizli-sure-dolgu" style="width:${(o.kalanSure / YAZILI_HIZLI_SURE) * 100}%"></div></div>
+        </div>
+        <div class="hizli-kelime-kart">
+          <span class="hizli-etiket">Bu kelimenin eş anlamlısını seç</span>
+          <div class="hizli-kelime">${kacir(soru.kelime)}</div>
+          <div class="hizli-secenekler">${secenekler}</div>
+        </div>
+        ${geriBildirim}
+      </div>`;
+  }
+
+  app.innerHTML = `
+    <a class="back-link" href="#/yazili">← Ders Seç</a>
+    <h1 class="page-title">⚡ ${kacir(bilgi.ders.ad)} — Hızlı Eş Anlam</h1>
+    <p class="page-sub">${kacir(bilgi.sinif.ad)} · Az bilinen zor kelimeler · Hızlı seçen kazanır</p>
+    ${icerik}`;
+  yaziliBaglaHizli();
+}
+
 function renderYaziliDers(sinifId, dersSlug) {
+  yaziliSayacDurdur();
   if (typeof Yazili === "undefined") return renderAnaSayfa();
   const bilgi = yaziliDersBilgisi(sinifId, dersSlug);
   const sorular = Yazili.sorulariAl(sinifId, dersSlug);
@@ -571,6 +824,8 @@ function renderYaziliDers(sinifId, dersSlug) {
   }
 
   const o = yaziliOturum;
+  if (yaziliMod(sinifId, dersSlug) === "hizli") return renderYaziliHizli(bilgi, sorular, o);
+
   const toplam = sorular.length;
   const soru = sorular[o.indeks];
 
@@ -704,8 +959,8 @@ function renderAnaSayfa() {
           <span class="icon">📝</span>
           <div class="subject-tag">Çalışma · Örnek sorular</div>
           <h2>Yazılı Çalışma <span class="yeni-etiket">YENİ</span></h2>
-          <p>Sınıfını ve dersini seç; açık uçlu soruları çöz, cevabını yaz ve çözümünü anında gör. Her sınıfın her dersi için örnek sorular hazır.</p>
-          <span class="badge">4 sınıf · 28 ders · Çözümlü sorular</span>
+          <p>Sınıfını ve dersini seç; açık uçlu soruları çöz ya da 6. sınıf Türkçe'de zor kelimelerin eş anlamlısını hızlıca yakala.</p>
+          <span class="badge">4 sınıf · 28 ders · 165 soru</span>
         </a>
       </div>
     </section>
@@ -912,6 +1167,7 @@ function renderUnite(sinifId, dersSlug, uniteNo) {
 }
 
 function router() {
+  yaziliSayacDurdur();
   const hash = location.hash || "#/";
   const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
 
