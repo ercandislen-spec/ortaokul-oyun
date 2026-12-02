@@ -313,6 +313,30 @@ body {
   justify-content: center;
   flex-wrap: wrap;
 }
+.sonuc-aksiyon .btn {
+  min-height: 46px;
+  padding: 10px 22px;
+}
+.sonuc-kutu h2 {
+  margin: 10px 0 4px;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.sonuc-skor {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sonuc-detay {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
 .ogrenci-baslik {
   display: flex;
   justify-content: space-between;

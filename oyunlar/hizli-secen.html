@@ -7,6 +7,7 @@
   <title>Hızlı Seçen Kazanır</title>
   <link rel="stylesheet" href="hizli-secen.css" />
   <link rel="stylesheet" href="../puanlar.css" />
+  <link rel="stylesheet" href="meme-makinesi.css" />
 </head>
 
 <body>
@@ -45,6 +46,7 @@
         <li>Doğru cevabı <b>ilk veren</b> taraf <b>+1 puan</b> alır; doğru şık hemen yeşil olur.</li>
         <li>Yanlış yapan taraf <b>rakibinin cevabını bekler</b>. İkisi de yanlış yaparsa <b>kimse puan alamaz</b>.</li>
         <li>Tur biter bitmez <b>otomatik olarak yeni tura</b> geçilir.</li>
+        <li>İki taraf arasındaki fark <b>3 puana</b> ulaşınca maç <b>hemen biter</b>; kazanan için meme ekranı açılır.</li>
         <li>Her gol <b>+1</b>, yediğin gol <b>−1</b> · puanlar kalıcıdır.</li>
       </ul>
     </div>
@@ -94,7 +96,7 @@
       <div class="tur-bilgi">
         <span id="turNo">Tur 1</span>
         <span id="zorluk">Kolay</span>
-        <span id="sure">İlk doğru cevap turu bitirir · yanlışta rakip beklenir</span>
+        <span id="sure">İlk doğru cevap turu bitirir · 3 puan fark maçı bitirir</span>
       </div>
       <div class="soru-metni" id="soruMetni">Soru yükleniyor...</div>
 
@@ -115,7 +117,7 @@
       </div>
 
       <div class="bilgi-cizgi" id="bilgiCizgi">
-        İki taraf da aynı soruyu görür. İlk doğru cevap turu kazanır ve hemen yeni soruya geçilir; yanlış cevapta rakip beklenir.
+        İki taraf da aynı soruyu görür. İlk doğru cevap turu kazanır ve hemen yeni soruya geçilir; yanlış cevapta rakip beklenir. 3 puan fark oluşunca maç biter.
       </div>
     </div>
 
@@ -140,10 +142,28 @@
     </div>
   </div>
 
+  <div class="sonuc-modal" id="sonucModal">
+    <div class="sonuc-kutu">
+      <div class="ogrenci-baslik">
+        <h3>🏁 Maç Sonucu</h3>
+        <button class="ogrenci-kapat" id="btnSonucKapat" aria-label="Sonucu kapat">✕</button>
+      </div>
+      <h2 id="sonucBaslik">—</h2>
+      <p class="sonuc-skor" id="sonucSkor">—</p>
+      <p class="sonuc-detay" id="sonucDetay">—</p>
+      <div class="sonuc-aksiyon">
+        <button class="btn" id="btnYeniMac">🔁 Yeni Maç</button>
+        <button class="btn ikincil" id="btnSonucKapat2">Tabloyu Gör</button>
+      </div>
+    </div>
+  </div>
+
   <script src="../data.js"></script>
   <script src="../siniflar.js"></script>
   <script src="../puanlar.js"></script>
   <script src="sorular.js"></script>
+  <script src="meme-gifler.js"></script>
+  <script src="meme-makinesi.js"></script>
   <script src="hizli-secen.js"></script>
 </body>
 

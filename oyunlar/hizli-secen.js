@@ -13,6 +13,7 @@
   const el = (id) => document.getElementById(id);
 
   const OTOMATIK_TUR_MS = 1000;
+  const MAC_FARK = 3;
 
   const state = {
     o1: null,
@@ -25,6 +26,7 @@
     elenen: new Set(),     // yanlış cevaplayanlar
     dogruYapan: new Set(), // doğru cevaplayanlar
     bitti: false,          // bu tur kapandı mı
+    macBitti: false,       // 3 puan fark oluştu, maç kapandı mı
     kazananSonTur: null,   // "o1" | "o2" | null
     kullanilan: [],
     ekran: "giris",
@@ -75,8 +77,13 @@
     el("isimO2").textContent = state.o2 || "Seçilmemiş";
     el("puanO1").textContent = state.puan1;
     el("puanO2").textContent = state.puan2;
-    el("durumO1").textContent = state.o1 ? "Hazır" : "Seçilmedi";
-    el("durumO2").textContent = state.o2 ? "Hazır" : "Seçilmedi";
+    if (state.macBitti) {
+      el("durumO1").textContent = state.puan1 > state.puan2 ? "🏆 Kazandı" : "Maç bitti";
+      el("durumO2").textContent = state.puan2 > state.puan1 ? "🏆 Kazandı" : "Maç bitti";
+    } else {
+      el("durumO1").textContent = state.o1 ? "Hazır" : "Seçilmedi";
+      el("durumO2").textContent = state.o2 ? "Hazır" : "Seçilmedi";
+    }
 
     const lbl1 = state.o1 || "Sol";
     const lbl2 = state.o2 || "Sağ";
@@ -95,7 +102,12 @@
     b1.classList.toggle("ileri", state.puan1 > 0);
     b2.classList.toggle("ileri", state.puan2 > 0);
 
-    if (state.kazananSonTur) {
+    if (state.macBitti) {
+      const kazananTaraf = state.puan1 > state.puan2 ? "o1" : "o2";
+      el("adv1").textContent = kazananTaraf === "o1" ? lbl1 : "—";
+      el("adv2").textContent = kazananTaraf === "o2" ? lbl2 : "—";
+      el("sonucTur").textContent = `🏁 Maç bitti · ${state.puan1} - ${state.puan2}`;
+    } else if (state.kazananSonTur) {
       el("adv1").textContent = state.kazananSonTur === "o1" ? lbl1 : "—";
       el("adv2").textContent = state.kazananSonTur === "o2" ? lbl2 : "—";
       el("sonucTur").textContent =
@@ -213,7 +225,7 @@
   }
 
   function baslatYeniTur() {
-    if (!(state.o1 && state.o2)) return;
+    if (state.macBitti || !(state.o1 && state.o2)) return;
     otomatikTuruIptal();
     state.tur++;
     state.soru = yeniSoru();
@@ -243,7 +255,7 @@
 
   // ---------- Cevap ----------
   function cevapla(kim, metin, btn) {
-    if (!state.soru || state.bitti || state.cevaplayan.has(kim)) return;
+    if (!state.soru || state.bitti || state.macBitti || state.cevaplayan.has(kim)) return;
 
     const dogru = metin === state.soru.dogru;
     state.cevaplayan.add(kim);
@@ -299,12 +311,45 @@
     bolumDurumu();
     guncelleKartlar();
 
+    // Fark 3 puana ulaştıysa maçı hemen bitir, yeni tur başlatma.
+    if (Math.abs(state.puan1 - state.puan2) >= MAC_FARK) {
+      macBitir();
+      return;
+    }
+
     // Yeni tur butonuna gerek yok: kısa bir gösterimden sonra kendiliğinden geç.
     otomatikTuruIptal();
     state.otomatikZamanlayici = setTimeout(() => {
       state.otomatikZamanlayici = null;
       if (state.ekran === "oyun") baslatYeniTur();
     }, OTOMATIK_TUR_MS);
+  }
+
+  function macBitir() {
+    if (state.macBitti) return;
+    state.macBitti = true;
+    otomatikTuruIptal();
+    guncelleKartlar();
+
+    const kazananTaraf = state.puan1 > state.puan2 ? "o1" : "o2";
+    const kazanan = kazananTaraf === "o1" ? state.o1 : state.o2;
+    const fark = Math.abs(state.puan1 - state.puan2);
+    el("sonucBaslik").textContent = `🏆 ${kazanan} kazandı!`;
+    el("sonucSkor").textContent = `${state.o1} ${state.puan1} - ${state.puan2} ${state.o2}`;
+    el("sonucDetay").textContent = `${fark} puan farkla maçı bitirdi.`;
+    el("sonucModal").classList.add("acik");
+
+    if (typeof MemeMakinesi !== "undefined" && typeof MemeMakinesi.goster === "function") {
+      MemeMakinesi.goster({
+        kazanan,
+        oyun: "Hızlı Seçen Kazanır",
+        detay: `${state.puan1} - ${state.puan2}`,
+      });
+    }
+  }
+
+  function sonucuKapat() {
+    el("sonucModal").classList.remove("acik");
   }
 
   function puanKaydet(kazananKim) {
@@ -333,16 +378,22 @@
     state.o2 = b;
     state.puan1 = 0;
     state.puan2 = 0;
+    state.macBitti = false;
+    state.bitti = false;
+    state.kazananSonTur = null;
+    sonucuKapat();
     guncelleKartlar();
   }
 
   function sifirlaSkor() {
     otomatikTuruIptal();
+    sonucuKapat();
     state.puan1 = 0;
     state.puan2 = 0;
     state.tur = 0;
     state.kazananSonTur = null;
     state.bitti = false;
+    state.macBitti = false;
     state.cevaplayan = new Set();
     state.elenen = new Set();
     state.dogruYapan = new Set();
@@ -357,8 +408,9 @@
 
   el("btnOyunuBaslat").onclick = () => {
     if (!(state.o1 && state.o2)) return;
+    sonucuKapat();
+    sifirlaSkor(); // her maç 0-0 başlar
     ekranGoster("oyun");
-    state.tur = 0;
     baslatYeniTur();
   };
 
@@ -367,6 +419,20 @@
     ekranGoster("giris");
     guncelleKartlar();
   };
+
+  el("btnYeniMac").onclick = () => {
+    sonucuKapat();
+    sifirlaSkor();
+    if (state.o1 && state.o2) {
+      if (state.ekran !== "oyun") ekranGoster("oyun");
+      baslatYeniTur();
+    } else {
+      ekranGoster("giris");
+    }
+  };
+
+  el("btnSonucKapat").onclick = sonucuKapat;
+  el("btnSonucKapat2").onclick = sonucuKapat;
 
   // Öğrenci seçim penceresi
   let secilenTaraf = "o1";
