@@ -139,6 +139,15 @@
     yeniBtn.hidden = liste.length < 2;
   }
 
+  function secimGuncelle(secim) {
+    if (!secim) return;
+    secim.querySelectorAll(".meme-secim-btn").forEach((btn, i) => {
+      const aktif = i === indeks;
+      btn.classList.toggle("aktif", aktif);
+      btn.setAttribute("aria-pressed", aktif ? "true" : "false");
+    });
+  }
+
   function sonraki() {
     if (!katman || liste.length < 2) return;
     indeks = (indeks + 1) % liste.length;
@@ -148,6 +157,7 @@
     const yeniBtn = katman.querySelector(".meme-yeni");
     medyaCiz(medya, altEl);
     sayacGuncelle(sayac, yeniBtn);
+    secimGuncelle(katman.querySelector(".meme-secim"));
     kapanmaAyarla();
   }
 
@@ -223,6 +233,28 @@
     medyaCiz(medya, altEl);
     kutu.appendChild(medya);
     kutu.appendChild(altEl);
+
+    // İstenirse rastgele yerine doğrudan bir meme seçilebilsin.
+    const secim = eleman("div", "meme-secim");
+    secim.appendChild(eleman("span", "meme-secim-etiket", "Meme seç:"));
+    liste.forEach((oge, i) => {
+      const secBtn = eleman("button", "meme-secim-btn", oge.alt || `Meme ${i + 1}`);
+      secBtn.type = "button";
+      secBtn.setAttribute("aria-label", `${oge.alt || `Meme ${i + 1}`} memesini göster`);
+      secBtn.onclick = () => {
+        indeks = i;
+        const medyaEl = katman.querySelector(".meme-medya");
+        const altMetin = katman.querySelector(".meme-alt");
+        medyaCiz(medyaEl, altMetin);
+        sayacGuncelle(katman.querySelector(".meme-sayac"), katman.querySelector(".meme-yeni"));
+        secimGuncelle(secim);
+        kapanmaAyarla();
+      };
+      secim.appendChild(secBtn);
+    });
+    if (liste.length < 2) secim.hidden = true;
+    secimGuncelle(secim);
+    kutu.appendChild(secim);
 
     const butonlar = eleman("div", "meme-butonlar");
     const yeniBtn = eleman("button", "meme-yeni", "🎲 Başka meme");
