@@ -412,6 +412,13 @@ function bitir() {
   el("sonucBaslik").textContent = baslik;
   el("sonucMetin").textContent = metin;
   el("sonucModal").classList.add("acik");
+  if (b > k && typeof MemeMakinesi !== "undefined" && typeof MemeMakinesi.goster === "function") {
+    MemeMakinesi.goster({
+      kazanan: state.oyuncu || "Oyuncu",
+      oyun: "Futbol",
+      detay: `${b} - ${k}`,
+    });
+  }
 }
 
 el("btnTekrar").onclick = () => location.reload();

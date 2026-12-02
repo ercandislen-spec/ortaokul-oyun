@@ -1,0 +1,31 @@
+// ============================================================
+// ZAFER MEMELERİ — GIF / İNTERNET MEMESİ LİSTESİ
+// ------------------------------------------------------------
+// Rekabetçi bir maç kazanılınca bu listeden rastgele bir meme
+// gösterilir. "Başka meme" butonuyla sıradakine geçilebilir.
+//
+// Kullanım:
+//   • GIF dosyasını oyunlar/gifler/ klasörüne koy:
+//       "gifler/alkis.gif"
+//   • Ya da doğrudan bir internet adresi yaz:
+//       "https://example.com/meme.gif"
+//   • İstersen açıklama da ekleyebilirsin:
+//       { url: "gifler/alkis.gif", alt: "Alkış" }
+//
+// Desteklenen türler: .gif, .png, .jpg, .jpeg, .webp, .avif,
+// .svg, .mp4, .webm
+// ============================================================
+
+window.MEME_GIFLERI = [
+  // Örnek:
+  // "gifler/alkis.gif",
+  // { url: "gifler/saskin.gif", alt: "Şaşkın surat" },
+  // "https://example.com/internet-memesi.gif",
+];
+
+// İsteğe bağlı ayarlar.
+window.MEME_AYARLARI = {
+  // Meme kaç milisaniye sonra kendiliğinden kapansın?
+  // 0 = kendiliğinden kapanmaz, "Devam" veya ✕ ile kapanır.
+  otomatikKapanmaMs: 0,
+};

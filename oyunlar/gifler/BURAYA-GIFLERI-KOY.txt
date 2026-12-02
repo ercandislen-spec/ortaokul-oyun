@@ -1,0 +1,14 @@
+Bu klasöre GIF / internet memesi dosyalarını koyabilirsin.
+
+Örnek:
+  oyunlar/gifler/alkis.gif
+  oyunlar/gifler/saskin.gif
+
+Sonra oyunlar/meme-gifler.js dosyasındaki listeye ekle:
+
+  window.MEME_GIFLERI = [
+    "gifler/alkis.gif",
+    { url: "gifler/saskin.gif", alt: "Şaşkın surat" },
+  ];
+
+Not: GIF'leri doğrudan internet adresi olarak da ekleyebilirsin.

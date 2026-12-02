@@ -349,6 +349,14 @@
       b.ad + ": <b>" + b.puan + "</b> puan (" + b.soruSayisi + " soru)";
     puanKaydet();
     el("sonucModal").classList.add("acik");
+    if (a.puan !== b.puan && typeof MemeMakinesi !== "undefined" && typeof MemeMakinesi.goster === "function") {
+      const kazanan = a.puan > b.puan ? a : b;
+      MemeMakinesi.goster({
+        kazanan: kazanan.ad,
+        oyun: "Çarkıfelek",
+        detay: `${a.ad} ${a.puan} - ${b.puan} ${b.ad}`,
+      });
+    }
   }
 
   function puanKaydet() {

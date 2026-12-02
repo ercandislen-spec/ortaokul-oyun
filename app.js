@@ -459,6 +459,7 @@ function yaziliOturumYeni(sinifId, dersSlug, konuId) {
     oyuncu2: "",
     oyuncuSinif: "",
     secimHata: "",
+    memeGosterildi: false,
   };
 }
 
@@ -584,6 +585,20 @@ function yaziliIlerle() {
     yaziliTurSifirla(o);
   }
   yaziliGoster();
+  if (o.bitti && yaziliMod(o.sinifId, o.dersSlug) === "hizli") yaziliZaferMemesi(o);
+}
+
+function yaziliZaferMemesi(o) {
+  if (!o || o.memeGosterildi) return;
+  if (typeof MemeMakinesi === "undefined" || typeof MemeMakinesi.goster !== "function") return;
+  const kazanan = o.puan1 === o.puan2 ? 0 : o.puan1 > o.puan2 ? 1 : 2;
+  if (!kazanan) return;
+  o.memeGosterildi = true;
+  MemeMakinesi.goster({
+    kazanan: yaziliOyuncuAdi(o, kazanan),
+    oyun: "Hızlı Yarış",
+    detay: `${o.puan1} - ${o.puan2}`,
+  });
 }
 
 function yaziliBagla() {
