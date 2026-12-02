@@ -17,10 +17,10 @@
 // ============================================================
 
 window.MEME_GIFLERI = [
-  // Örnek:
-  // "gifler/alkis.gif",
-  // { url: "gifler/saskin.gif", alt: "Şaşkın surat" },
-  // "https://example.com/internet-memesi.gif",
+  { url: "gifler/clash-royale-goblin-shhhh.gif", alt: "Goblin şşşt" },
+  { url: "gifler/fortnite-laugh.gif", alt: "Fortnite gülüşü" },
+  { url: "gifler/dislike-brawl-stars.gif", alt: "Brawl Stars beğenmeme" },
+  { url: "gifler/mimimiimimi.gif", alt: "Mimimi" },
 ];
 
 // İsteğe bağlı ayarlar.
