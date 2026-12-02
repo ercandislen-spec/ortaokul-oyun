@@ -4,7 +4,7 @@
   // ---------- Sabitler ----------
   const MAX_HAK = 6;
   const SKOR_KEY = "wordleSkor_v1";
-  const UZUNLUKLAR = [4, 5, 6];
+  const UZUNLUKLAR = [4, 5, 6, 7, 8, 9, 11];
   const INGILIZ_HARFLER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const KLAVYE_SATIRLARI = [
     "QWERTYUIOP",
@@ -18,7 +18,7 @@
   const mesajEl = el("mesaj");
 
   // ---------- Durum ----------
-  let kelimeHavuzu = { 4: [], 5: [], 6: [] };
+  let kelimeHavuzu = { 4: [], 5: [], 6: [], 7: [], 8: [], 9: [], 11: [] };
   let secilenUzunluk = 5;
   let hedef = null;
   let harfSayisi = 5;
@@ -116,7 +116,7 @@
 
   function kelimeleriYukle() {
     const kaynak = typeof WORDLE_KELIMELER !== "undefined" ? WORDLE_KELIMELER : null;
-    const havuz = { 4: [], 5: [], 6: [] };
+    const havuz = { 4: [], 5: [], 6: [], 7: [], 8: [], 9: [], 11: [] };
 
     const listeyiEkle = (liste) => {
       if (!Array.isArray(liste)) return;
